@@ -1,8 +1,8 @@
 package com.trustage.auth.dto.response;
 
-public record LoginResponse(String accessToken,
-                            String refreshToken,
-                            String tokenType,
-                            long expiresIn,
-                            UserResponse user) {
+public record AuthResponse(String accessToken,
+                           String refreshToken,
+                           String tokenType,
+                           long expiresIn,
+                           UserResponse user) {
 }

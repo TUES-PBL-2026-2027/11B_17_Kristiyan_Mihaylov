@@ -1,6 +1,6 @@
 package com.trustage.auth.entity.enums;
 
-public enum Roles {
+public enum Role {
     USER,
     ADMIN
 }
