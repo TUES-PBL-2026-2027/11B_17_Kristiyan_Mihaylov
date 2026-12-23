@@ -13,4 +13,9 @@ public class LoggingEmailService implements EmailService {
     public void sendVerificationEmail(String to, String firstName, String verificationLink) {
         log.info("Verification email for {}: {}", to, verificationLink);
     }
+
+    @Override
+    public void sendPasswordResetEmail(String to, String firstName, String resetLink) {
+        log.info("Password reset email for {}: {}", to, resetLink);
+    }
 }

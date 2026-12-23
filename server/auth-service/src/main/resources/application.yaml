@@ -19,6 +19,15 @@ app:
   base-url: ${APP_BASE_URL:http://localhost:8081}
   email-verification:
     token-ttl: 24h
+  password-reset:
+    token-ttl: 30m
+    url: ${PASSWORD_RESET_URL:trustage://reset-password}
+  jwt:
+    issuer: trustage-auth
+    private-key: ${JWT_PRIVATE_KEY:file:keys/private.pem}
+    public-key: ${JWT_PUBLIC_KEY:file:keys/public.pem}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
 
 management:
   endpoints:

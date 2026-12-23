@@ -19,11 +19,7 @@ public class SmtpEmailService implements EmailService {
 
     @Override
     public void sendVerificationEmail(String to, String firstName, String verificationLink) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(to);
-        message.setSubject("Потвърди имейла си в Trustage");
-        message.setText("""
+        send(to, "Потвърди имейла си в Trustage", """
                 Здравей, %s!
 
                 Отвори линка, за да потвърдиш имейла си:
@@ -31,6 +27,26 @@ public class SmtpEmailService implements EmailService {
 
                 Ако не си се регистрирал(а) в Trustage, игнорирай това съобщение.
                 """.formatted(firstName, verificationLink));
+    }
+
+    @Override
+    public void sendPasswordResetEmail(String to, String firstName, String resetLink) {
+        send(to, "Смяна на парола в Trustage", """
+                Здравей, %s!
+
+                Отвори линка, за да избереш нова парола:
+                %s
+
+                Ако не си поискал(а) смяна на паролата, игнорирай това съобщение.
+                """.formatted(firstName, resetLink));
+    }
+
+    private void send(String to, String subject, String text) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(text);
         mailSender.send(message);
     }
 }

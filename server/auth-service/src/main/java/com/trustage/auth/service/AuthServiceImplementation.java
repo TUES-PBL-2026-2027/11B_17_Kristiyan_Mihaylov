@@ -1,14 +1,24 @@
 package com.trustage.auth.service;
 
+import com.trustage.auth.config.JwtProperties;
+import com.trustage.auth.dto.request.LoginRequest;
 import com.trustage.auth.dto.request.RegisterRequest;
+import com.trustage.auth.dto.response.AuthResponse;
 import com.trustage.auth.dto.response.UserResponse;
 import com.trustage.auth.entity.User;
+import com.trustage.auth.exception.AccountDisabledException;
 import com.trustage.auth.exception.EmailAlreadyExistsException;
+import com.trustage.auth.exception.EmailNotVerifiedException;
+import com.trustage.auth.exception.InvalidCredentialsException;
+import com.trustage.auth.exception.InvalidRefreshTokenException;
 import com.trustage.auth.exception.PhoneAlreadyExistsException;
+import com.trustage.auth.exception.UserNotFoundException;
 import com.trustage.auth.repository.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.time.Instant;
 
 @Service
 public class AuthServiceImplementation implements AuthService{
@@ -17,17 +27,28 @@ public class AuthServiceImplementation implements AuthService{
     private final PhoneNumberNormalizer phoneNumberNormalizer;
     private final EmailNormalizer emailNormalizer;
     private final EmailVerificationService emailVerificationService;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final JwtProperties jwtProperties;
+    private final String dummyPasswordHash;
 
     AuthServiceImplementation(UserRepository userRepository,
                               PasswordEncoder passwordEncoder,
                               PhoneNumberNormalizer phoneNumberNormalizer,
                               EmailNormalizer emailNormalizer,
-                              EmailVerificationService emailVerificationService) {
+                              EmailVerificationService emailVerificationService,
+                              JwtService jwtService,
+                              RefreshTokenService refreshTokenService,
+                              JwtProperties jwtProperties) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.phoneNumberNormalizer = phoneNumberNormalizer;
         this.emailNormalizer = emailNormalizer;
         this.emailVerificationService = emailVerificationService;
+        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+        this.jwtProperties = jwtProperties;
+        this.dummyPasswordHash = passwordEncoder.encode("dummy-password");
     }
 
     @Override
@@ -54,5 +75,60 @@ public class AuthServiceImplementation implements AuthService{
         User savedUser = userRepository.save(user);
         emailVerificationService.sendVerification(savedUser);
         return UserResponse.from(savedUser);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        User user = userRepository.findByEmail(emailNormalizer.normalize(request.email())).orElse(null);
+
+        // Always run BCrypt, so the response time does not reveal whether the email exists.
+        String passwordHash = user != null ? user.getPasswordHash() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
+        if (user == null || !passwordMatches) {
+            throw new InvalidCredentialsException();
+        }
+        requireActive(user);
+
+        user.setLastLoginAt(Instant.now());
+        return createSession(user);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public AuthResponse refresh(String refreshToken) {
+        User user = refreshTokenService.consume(refreshToken);
+        requireActive(user);
+        return createSession(user);
+    }
+
+    @Override
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUser(Long userId) {
+        return userRepository.findById(userId)
+                .map(UserResponse::from)
+                .orElseThrow(UserNotFoundException::new);
+    }
+
+    private void requireActive(User user) {
+        if (!user.isEnabled()) {
+            throw new AccountDisabledException();
+        }
+        if (!user.isEmailVerified()) {
+            throw new EmailNotVerifiedException();
+        }
+    }
+
+    private AuthResponse createSession(User user) {
+        return AuthResponse.bearer(
+                jwtService.createAccessToken(user),
+                refreshTokenService.issue(user),
+                jwtProperties.accessTokenTtl().toSeconds(),
+                UserResponse.from(user));
     }
 }
