@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: auth-service
+  profiles:
+    default: dev
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
     username: ${DB_USERNAME:trustage}
@@ -12,6 +14,11 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8081}
+  email-verification:
+    token-ttl: 24h
 
 management:
   endpoints:
