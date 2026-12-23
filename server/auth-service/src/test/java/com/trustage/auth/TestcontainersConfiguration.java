@@ -24,7 +24,6 @@ class TestcontainersConfiguration {
         return new PostgreSQLContainer(DockerImageName.parse("postgres:18"));
     }
 
-    // A throwaway key pair, so the tests do not depend on the local keys/ folder.
     @Bean
     DynamicPropertyRegistrar jwtKeys() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

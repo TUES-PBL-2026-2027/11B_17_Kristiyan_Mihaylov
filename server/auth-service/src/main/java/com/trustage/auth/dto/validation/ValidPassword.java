@@ -12,7 +12,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-// ASCII only: BCrypt accepts at most 72 bytes, so one character must be one byte.
 @NotBlank
 @Size(min = 8, max = 72)
 @Pattern(regexp = "^[\\x20-\\x7E]*$", message = "must contain only Latin letters, digits and symbols")

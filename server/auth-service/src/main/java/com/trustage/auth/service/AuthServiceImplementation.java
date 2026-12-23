@@ -82,7 +82,6 @@ public class AuthServiceImplementation implements AuthService{
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(emailNormalizer.normalize(request.email())).orElse(null);
 
-        // Always run BCrypt, so the response time does not reveal whether the email exists.
         String passwordHash = user != null ? user.getPasswordHash() : dummyPasswordHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
         if (user == null || !passwordMatches) {

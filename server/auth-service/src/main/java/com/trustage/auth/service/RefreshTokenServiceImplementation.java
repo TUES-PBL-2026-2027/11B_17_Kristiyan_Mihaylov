@@ -41,7 +41,6 @@ public class RefreshTokenServiceImplementation implements RefreshTokenService {
         return rawToken;
     }
 
-    // noRollbackFor: the revocation below must be saved even though we throw.
     @Override
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public User consume(String rawToken) {

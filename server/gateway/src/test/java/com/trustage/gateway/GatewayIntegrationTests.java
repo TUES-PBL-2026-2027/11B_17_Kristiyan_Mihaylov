@@ -1,0 +1,133 @@
+package com.trustage.gateway;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class GatewayIntegrationTests {
+    private static final String ISSUER = "trustage-auth";
+    private static final RSAKey SIGNING_KEY = newKey();
+    private static final HttpServer AUTH_SERVICE = startAuthService();
+
+    @Value("${local.server.port}")
+    private int port;
+
+    private WebTestClient client;
+
+    @DynamicPropertySource
+    static void authServiceUrl(DynamicPropertyRegistry registry) {
+        registry.add("AUTH_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
+    }
+
+    @BeforeEach
+    void createClient() {
+        client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+    }
+
+    @AfterAll
+    static void stopAuthService() {
+        AUTH_SERVICE.stop(0);
+    }
+
+    @Test
+    void routesAuthRequestsWithoutToken() {
+        client.post().uri("/api/v1/auth/login").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("POST /api/v1/auth/login null");
+    }
+
+    @Test
+    void forwardsValidTokenToService() {
+        String header = "Bearer " + token(SIGNING_KEY, ISSUER, 60);
+
+        client.get().uri("/api/v1/auth/me").header("Authorization", header).exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("GET /api/v1/auth/me " + header);
+    }
+
+    @Test
+    void otherPathsNeedToken() {
+        client.get().uri("/api/v1/companies").exchange().expectStatus().isUnauthorized();
+        getCompanies(token(SIGNING_KEY, ISSUER, 60)).expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsForgedExpiredAndForeignTokens() {
+        getCompanies(token(newKey(), ISSUER, 60)).expectStatus().isUnauthorized();
+        getCompanies(token(SIGNING_KEY, ISSUER, -120)).expectStatus().isUnauthorized();
+        getCompanies(token(SIGNING_KEY, "someone-else", 60)).expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec getCompanies(String token) {
+        return client.get().uri("/api/v1/companies").header("Authorization", "Bearer " + token).exchange();
+    }
+
+    private static String token(RSAKey key, String issuer, long secondsToLive) {
+        try {
+            Instant now = Instant.now();
+            SignedJWT jwt = new SignedJWT(
+                    new JWSHeader.Builder(JWSAlgorithm.RS256).build(),
+                    new JWTClaimsSet.Builder().subject("1").issuer(issuer)
+                            .issueTime(Date.from(now.minusSeconds(300)))
+                            .expirationTime(Date.from(now.plusSeconds(secondsToLive))).build());
+            jwt.sign(new RSASSASigner(key));
+            return jwt.serialize();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static RSAKey newKey() {
+        try {
+            return new RSAKeyGenerator(2048).generate();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static HttpServer startAuthService() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            server.createContext("/.well-known/jwks.json",
+                    exchange -> respond(exchange, new JWKSet(SIGNING_KEY.toPublicJWK()).toString()));
+            server.createContext("/api/v1/auth/", exchange -> respond(exchange, "%s %s %s".formatted(
+                    exchange.getRequestMethod(), exchange.getRequestURI(),
+                    exchange.getRequestHeaders().getFirst("Authorization"))));
+            server.start();
+            return server;
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static void respond(HttpExchange exchange, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.getResponseBody().write(bytes);
+        exchange.close();
+    }
+}
