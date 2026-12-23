@@ -6,7 +6,6 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -16,8 +15,7 @@ import static org.mockito.Mockito.verify;
 
 @SpringJUnitConfig(classes = {SmtpEmailService.class, LoggingEmailService.class},
         initializers = ConfigDataApplicationContextInitializer.class)
-@ActiveProfiles("prod")
-@TestPropertySource(properties = "MAIL_FROM=no-reply@example.com")
+@TestPropertySource(properties = {"spring.profiles.active=prod", "MAIL_FROM=no-reply@example.com"})
 class SmtpEmailServiceTests {
 
     @MockitoBean
