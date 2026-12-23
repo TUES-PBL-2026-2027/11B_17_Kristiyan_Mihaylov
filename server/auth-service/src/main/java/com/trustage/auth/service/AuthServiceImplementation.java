@@ -10,24 +10,30 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Locale;
-
 @Service
 public class AuthServiceImplementation implements AuthService{
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PhoneNumberNormalizer phoneNumberNormalizer;
+    private final EmailNormalizer emailNormalizer;
+    private final EmailVerificationService emailVerificationService;
 
-    AuthServiceImplementation(UserRepository userRepository, PasswordEncoder passwordEncoder, PhoneNumberNormalizer phoneNumberNormalizer) {
+    AuthServiceImplementation(UserRepository userRepository,
+                              PasswordEncoder passwordEncoder,
+                              PhoneNumberNormalizer phoneNumberNormalizer,
+                              EmailNormalizer emailNormalizer,
+                              EmailVerificationService emailVerificationService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.phoneNumberNormalizer = phoneNumberNormalizer;
+        this.emailNormalizer = emailNormalizer;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String email = emailNormalizer.normalize(request.email());
         String phoneNumber = phoneNumberNormalizer.normalize(request.phoneNumber());
 
         if (userRepository.existsByEmail(email)) {
@@ -46,6 +52,7 @@ public class AuthServiceImplementation implements AuthService{
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         User savedUser = userRepository.save(user);
+        emailVerificationService.sendVerification(savedUser);
         return UserResponse.from(savedUser);
     }
 }
