@@ -5,6 +5,7 @@ COPY gradlew settings.gradle.kts ./
 COPY gradle gradle
 COPY auth-service/build.gradle.kts auth-service/
 COPY gateway/build.gradle.kts gateway/
+COPY company-service/build.gradle.kts company-service/
 RUN chmod +x gradlew && ./gradlew :gateway:dependencies --no-daemon > /dev/null
 
 COPY gateway/src gateway/src

@@ -1,0 +1,28 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: company-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/company_db}
+    username: ${DB_USERNAME:trustage}
+    password: ${DB_PASSWORD:trustage}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_SERVICE_URL:http://localhost:8081}/.well-known/jwks.json
+          issuer-uri: trustage-auth
+          authorities-claim-name: role
+          authority-prefix: ROLE_
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

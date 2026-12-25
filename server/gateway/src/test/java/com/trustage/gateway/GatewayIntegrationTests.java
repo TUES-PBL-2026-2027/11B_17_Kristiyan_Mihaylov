@@ -41,6 +41,7 @@ class GatewayIntegrationTests {
     @DynamicPropertySource
     static void authServiceUrl(DynamicPropertyRegistry registry) {
         registry.add("AUTH_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
+        registry.add("COMPANY_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
     }
 
     @BeforeEach
@@ -71,19 +72,29 @@ class GatewayIntegrationTests {
 
     @Test
     void otherPathsNeedToken() {
-        client.get().uri("/api/v1/companies").exchange().expectStatus().isUnauthorized();
-        getCompanies(token(SIGNING_KEY, ISSUER, 60)).expectStatus().isNotFound();
+        client.get().uri("/api/v1/unknown").exchange().expectStatus().isUnauthorized();
+        getUnknown(token(SIGNING_KEY, ISSUER, 60)).expectStatus().isNotFound();
+    }
+
+    @Test
+    void routesCompanyRequestsOnlyWithToken() {
+        String header = "Bearer " + token(SIGNING_KEY, ISSUER, 60);
+
+        client.post().uri("/api/v1/companies").exchange().expectStatus().isUnauthorized();
+        client.post().uri("/api/v1/companies").header("Authorization", header).exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("POST /api/v1/companies " + header);
     }
 
     @Test
     void rejectsForgedExpiredAndForeignTokens() {
-        getCompanies(token(newKey(), ISSUER, 60)).expectStatus().isUnauthorized();
-        getCompanies(token(SIGNING_KEY, ISSUER, -120)).expectStatus().isUnauthorized();
-        getCompanies(token(SIGNING_KEY, "someone-else", 60)).expectStatus().isUnauthorized();
+        getUnknown(token(newKey(), ISSUER, 60)).expectStatus().isUnauthorized();
+        getUnknown(token(SIGNING_KEY, ISSUER, -120)).expectStatus().isUnauthorized();
+        getUnknown(token(SIGNING_KEY, "someone-else", 60)).expectStatus().isUnauthorized();
     }
 
-    private WebTestClient.ResponseSpec getCompanies(String token) {
-        return client.get().uri("/api/v1/companies").header("Authorization", "Bearer " + token).exchange();
+    private WebTestClient.ResponseSpec getUnknown(String token) {
+        return client.get().uri("/api/v1/unknown").header("Authorization", "Bearer " + token).exchange();
     }
 
     private static String token(RSAKey key, String issuer, long secondsToLive) {
@@ -114,7 +125,7 @@ class GatewayIntegrationTests {
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
             server.createContext("/.well-known/jwks.json",
                     exchange -> respond(exchange, new JWKSet(SIGNING_KEY.toPublicJWK()).toString()));
-            server.createContext("/api/v1/auth/", exchange -> respond(exchange, "%s %s %s".formatted(
+            server.createContext("/api/v1/", exchange -> respond(exchange, "%s %s %s".formatted(
                     exchange.getRequestMethod(), exchange.getRequestURI(),
                     exchange.getRequestHeaders().getFirst("Authorization"))));
             server.start();
