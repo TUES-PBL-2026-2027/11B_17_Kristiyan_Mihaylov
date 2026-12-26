@@ -1,0 +1,267 @@
+package com.trustage.job;
+
+import com.jayway.jsonpath.JsonPath;
+import com.trustage.job.client.CompanyClient;
+import com.trustage.job.client.CompanyInfo;
+import com.trustage.job.client.CompanyRole;
+import com.trustage.job.client.CompanyStatus;
+import com.trustage.job.client.CompanyWorkers;
+import com.trustage.job.client.Worker;
+import com.trustage.job.entity.JobRequest;
+import com.trustage.job.entity.enums.ServiceType;
+import com.trustage.job.exception.CompanyServiceUnavailableException;
+import com.trustage.job.repository.JobRepository;
+import com.trustage.job.repository.JobRequestRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@AutoConfigureMockMvc
+class JobIntegrationTests {
+    private static final String REQUESTS = "/api/v1/job-requests";
+    private static final String OFFERS = "/api/v1/offers";
+    private static final String JOBS = "/api/v1/jobs";
+    private static final long CLIENT = 1;
+    private static final long MANAGER = 2;
+    private static final long WORKER = 3;
+    private static final long STRANGER = 4;
+    private static final long COMPANY = 7;
+    private static final Instant INSPECTION = Instant.now().plus(Duration.ofDays(2));
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JobRepository jobRepository;
+    @Autowired
+    private JobRequestRepository jobRequestRepository;
+    @MockitoBean
+    private CompanyClient companyClient;
+
+    @BeforeEach
+    void setUp() {
+        jobRepository.deleteAll();
+        jobRequestRepository.deleteAll();
+        CompanyWorkers company = new CompanyWorkers(COMPANY, "Ремонти", "София", ServiceType.PLUMBING,
+                List.of(new Worker(WORKER, "Иван Петров")));
+        when(companyClient.searchWorkers(ServiceType.PLUMBING, "София")).thenReturn(List.of(company));
+        when(companyClient.findWorkers(COMPANY)).thenReturn(Optional.of(company));
+        when(companyClient.findCompany(COMPANY))
+                .thenReturn(Optional.of(new CompanyInfo(COMPANY, CompanyStatus.APPROVED)));
+        when(companyClient.findRole(COMPANY, MANAGER)).thenReturn(Optional.of(CompanyRole.MANAGER));
+        when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.of(CompanyRole.WORKER));
+    }
+
+    @Test
+    void onlyHealthIsPublic() throws Exception {
+        mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mockMvc.perform(get(REQUESTS + "/my")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(OFFERS)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(JOBS + "/my")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void repairGoesFromSearchToCompletion() throws Exception {
+        search(INSPECTION).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].companyName").value("Ремонти"))
+                .andExpect(jsonPath("$[0].availableWorkers[0].displayName").value("Иван Петров"));
+
+        long requestId = id(createRequest(INSPECTION).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clientId").value(CLIENT))
+                .andExpect(jsonPath("$.status").value("OPEN")));
+        search(INSPECTION).andExpect(jsonPath("$.length()").value(0));
+
+        createOffer(MANAGER, requestId).andExpect(status().isConflict());
+        completeInspection(requestId);
+        long offerId = id(createOffer(MANAGER, requestId).andExpect(status().isCreated()));
+        as(CLIENT, get(REQUESTS + "/" + requestId + "/offers"))
+                .andExpect(jsonPath("$[0].price").value(120.5));
+
+        long jobId = id(as(CLIENT, post(OFFERS + "/" + offerId + "/accept")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("SCHEDULED")));
+
+        assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
+        as(CLIENT, get(JOBS + "/" + jobId + "/workers")).andExpect(jsonPath("$[0].workerId").value(WORKER));
+        as(WORKER, get(JOBS + "/assigned")).andExpect(jsonPath("$[0].id").value(jobId));
+
+        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk());
+        changeStatus(WORKER, jobId, "COMPLETED").andExpect(status().isOk());
+        as(CLIENT, get(JOBS + "/" + jobId))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.completedAt").isNotEmpty());
+        changeStatus(MANAGER, jobId, "IN_PROGRESS").andExpect(status().isConflict());
+    }
+
+    @Test
+    void listsBelongToTheirUsers() throws Exception {
+        long jobId = createJob();
+
+        as(CLIENT, get(REQUESTS + "/my")).andExpect(jsonPath("$.length()").value(1));
+        as(CLIENT, get(JOBS + "/my")).andExpect(jsonPath("$[0].id").value(jobId));
+        as(WORKER, get(REQUESTS + "/inspections")).andExpect(jsonPath("$.length()").value(1));
+        as(STRANGER, get(REQUESTS + "/my")).andExpect(jsonPath("$.length()").value(0));
+        as(STRANGER, get(JOBS + "/my")).andExpect(jsonPath("$.length()").value(0));
+
+        for (String url : List.of(REQUESTS, OFFERS, JOBS)) {
+            as(MANAGER, get(url).param("companyId", "7")).andExpect(jsonPath("$.length()").value(1));
+            as(WORKER, get(url).param("companyId", "7")).andExpect(status().isForbidden());
+            as(MANAGER, get(url)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void strangersSeeAndChangeNothing() throws Exception {
+        long jobId = createJob();
+        long requestId = jobRequestRepository.findAll().getFirst().getId();
+
+        as(STRANGER, get(REQUESTS + "/" + requestId)).andExpect(status().isNotFound());
+        as(STRANGER, get(REQUESTS + "/" + requestId + "/offers")).andExpect(status().isNotFound());
+        as(STRANGER, post(REQUESTS + "/" + requestId + "/cancel")).andExpect(status().isNotFound());
+        as(STRANGER, post(REQUESTS + "/" + requestId + "/decline")).andExpect(status().isForbidden());
+        as(STRANGER, get(JOBS + "/" + jobId)).andExpect(status().isNotFound());
+        as(STRANGER, get(JOBS + "/" + jobId + "/workers")).andExpect(status().isNotFound());
+        changeStatus(STRANGER, jobId, "CANCELLED").andExpect(status().isNotFound());
+        assign(STRANGER, jobId, WORKER).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void clientCancelsAndManagerDeclinesRequest() throws Exception {
+        long cancelled = id(createRequest(INSPECTION));
+        as(CLIENT, get(REQUESTS + "/" + cancelled)).andExpect(status().isOk());
+        as(CLIENT, post(REQUESTS + "/" + cancelled + "/cancel")).andExpect(status().isNoContent());
+        as(CLIENT, post(REQUESTS + "/" + cancelled + "/cancel")).andExpect(status().isConflict());
+
+        long declined = id(createRequest(INSPECTION).andExpect(status().isCreated()));
+        as(MANAGER, post(REQUESTS + "/" + declined + "/decline")).andExpect(status().isNoContent());
+        as(CLIENT, get(REQUESTS + "/" + declined)).andExpect(jsonPath("$.status").value("DECLINED"));
+    }
+
+    @Test
+    void rejectedOfferDoesNotBecomeJob() throws Exception {
+        long requestId = id(createRequest(INSPECTION));
+        completeInspection(requestId);
+        createOffer(WORKER, requestId).andExpect(status().isForbidden());
+        long offerId = id(createOffer(MANAGER, requestId));
+
+        as(CLIENT, post(OFFERS + "/" + offerId + "/reject"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        as(CLIENT, post(OFFERS + "/" + offerId + "/accept")).andExpect(status().isConflict());
+        as(CLIENT, get(JOBS + "/my")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void managerRemovesWorkerFromJob() throws Exception {
+        long jobId = createJob();
+        assign(MANAGER, jobId, STRANGER).andExpect(status().isConflict());
+        assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
+        assign(MANAGER, jobId, WORKER).andExpect(status().isConflict());
+
+        as(MANAGER, delete(JOBS + "/" + jobId + "/workers/" + WORKER)).andExpect(status().isNoContent());
+        as(MANAGER, delete(JOBS + "/" + jobId + "/workers/" + WORKER)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsInvalidData() throws Exception {
+        search(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest());
+        createRequest(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.inspectionAt").exists());
+        as(CLIENT, body(post(REQUESTS), "{}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.title").exists());
+
+        long requestId = id(createRequest(INSPECTION));
+        as(MANAGER, body(post(REQUESTS + "/" + requestId + "/offers"), """
+                {"price":-5,"description":"","deadline":"%s"}
+                """.formatted(LocalDate.now().plusDays(3)))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.price").exists());
+        long jobId = createJobFrom(requestId);
+        changeStatus(MANAGER, jobId, "UNKNOWN").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unavailableCompanyServiceIsReported() throws Exception {
+        when(companyClient.findWorkers(COMPANY))
+                .thenThrow(new CompanyServiceUnavailableException(new RuntimeException("test")));
+
+        createRequest(INSPECTION).andExpect(status().isServiceUnavailable());
+    }
+
+    private long createJob() throws Exception {
+        return createJobFrom(id(createRequest(INSPECTION)));
+    }
+
+    private long createJobFrom(long requestId) throws Exception {
+        completeInspection(requestId);
+        long offerId = id(createOffer(MANAGER, requestId));
+        return id(as(CLIENT, post(OFFERS + "/" + offerId + "/accept")));
+    }
+
+    private void completeInspection(long requestId) {
+        JobRequest request = jobRequestRepository.findById(requestId).orElseThrow();
+        request.setInspectionAt(Instant.now().minus(Duration.ofHours(3)));
+        jobRequestRepository.save(request);
+    }
+
+    private ResultActions search(Instant inspectionAt) throws Exception {
+        return as(CLIENT, get(REQUESTS + "/available-companies")
+                .param("serviceType", "PLUMBING")
+                .param("city", "София")
+                .param("inspectionAt", inspectionAt.toString()));
+    }
+
+    private ResultActions createRequest(Instant inspectionAt) throws Exception {
+        return as(CLIENT, body(post(REQUESTS), """
+                {"companyId":%d,"workerId":%d,"inspectionAt":"%s","title":"Теч","description":"Тече мивката",
+                 "city":"София","address":"ул. Шипка 5","desiredDeadline":"%s"}
+                """.formatted(COMPANY, WORKER, inspectionAt, LocalDate.now().plusDays(10))));
+    }
+
+    private ResultActions createOffer(long userId, long requestId) throws Exception {
+        return as(userId, body(post(REQUESTS + "/" + requestId + "/offers"), """
+                {"price":120.50,"description":"Смяна на сифон","deadline":"%s"}
+                """.formatted(LocalDate.now().plusDays(3))));
+    }
+
+    private ResultActions assign(long userId, long jobId, long workerId) throws Exception {
+        return as(userId, body(post(JOBS + "/" + jobId + "/workers"), "{\"workerId\":%d}".formatted(workerId)));
+    }
+
+    private ResultActions changeStatus(long userId, long jobId, String status) throws Exception {
+        return as(userId, body(patch(JOBS + "/" + jobId + "/status"), "{\"status\":\"%s\"}".formatted(status)));
+    }
+
+    private long id(ResultActions result) throws Exception {
+        return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, String json) {
+        return request.contentType(MediaType.APPLICATION_JSON).content(json);
+    }
+
+    private ResultActions as(long userId, MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.with(jwt().jwt(token -> token.subject(String.valueOf(userId)))));
+    }
+}

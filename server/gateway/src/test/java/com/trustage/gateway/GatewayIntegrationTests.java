@@ -13,6 +13,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +44,7 @@ class GatewayIntegrationTests {
     static void authServiceUrl(DynamicPropertyRegistry registry) {
         registry.add("AUTH_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
         registry.add("COMPANY_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
+        registry.add("JOB_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
     }
 
     @BeforeEach
@@ -76,14 +79,15 @@ class GatewayIntegrationTests {
         getUnknown(token(SIGNING_KEY, ISSUER, 60)).expectStatus().isNotFound();
     }
 
-    @Test
-    void routesCompanyRequestsOnlyWithToken() {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/companies", "/api/v1/job-requests", "/api/v1/offers", "/api/v1/jobs"})
+    void routesServiceRequestsOnlyWithToken(String path) {
         String header = "Bearer " + token(SIGNING_KEY, ISSUER, 60);
 
-        client.post().uri("/api/v1/companies").exchange().expectStatus().isUnauthorized();
-        client.post().uri("/api/v1/companies").header("Authorization", header).exchange()
+        client.post().uri(path).exchange().expectStatus().isUnauthorized();
+        client.post().uri(path).header("Authorization", header).exchange()
                 .expectStatus().isOk()
-                .expectBody(String.class).isEqualTo("POST /api/v1/companies " + header);
+                .expectBody(String.class).isEqualTo("POST " + path + " " + header);
     }
 
     @Test

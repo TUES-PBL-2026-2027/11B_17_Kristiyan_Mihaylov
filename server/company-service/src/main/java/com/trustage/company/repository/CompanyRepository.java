@@ -14,4 +14,5 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     List<Company> findAllByStatus(CompanyStatus status);
     List<Company> findAllByStatusAndCompanyNameContainingIgnoreCase(CompanyStatus status, String companyName);
     List<Company> findAllByStatusAndServiceTypeAndCompanyNameContainingIgnoreCase(CompanyStatus status, ServiceType serviceType, String companyName);
+    List<Company> findAllByStatusAndServiceTypeAndCityContainingIgnoreCase(CompanyStatus status, ServiceType serviceType, String city);
 }

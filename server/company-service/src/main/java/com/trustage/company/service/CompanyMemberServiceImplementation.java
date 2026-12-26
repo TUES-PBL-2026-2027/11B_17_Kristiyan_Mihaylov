@@ -42,6 +42,7 @@ public class CompanyMemberServiceImplementation implements CompanyMemberService 
         member.setCompany(company);
         member.setUserId(request.userId());
         member.setRole(request.role());
+        member.setDisplayName(request.displayName());
         return CompanyMemberResponse.from(companyMemberRepository.save(member));
     }
 

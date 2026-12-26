@@ -198,6 +198,28 @@ class CompanyIntegrationTests {
         asUser(OWNER, delete(members + MANAGER)).andExpect(status().isNoContent());
     }
 
+    @Test
+    void clientsSeeWorkersOfApprovedCompanies() throws Exception {
+        long id = approvedCompanyWithTeam();
+        long pending = createCompany("Чакаща", "987654321", "PLUMBING");
+        approve(createCompany("Без майстори", "111111111", "PLUMBING"));
+
+        asUser(STRANGER, get(URL + "/" + id + "/workers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workers.length()").value(1))
+                .andExpect(jsonPath("$.workers[0].userId").value(WORKER))
+                .andExpect(jsonPath("$.workers[0].displayName").value("Иван Петров"));
+        asUser(STRANGER, get(URL + "/" + pending + "/workers")).andExpect(status().isNotFound());
+
+        asUser(STRANGER, get(URL + "/workers").param("serviceType", "PLUMBING").param("city", "софия"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].companyId").value(id));
+        asUser(STRANGER, get(URL + "/workers").param("serviceType", "PLUMBING").param("city", "Варна"))
+                .andExpect(jsonPath("$.length()").value(0));
+        asUser(STRANGER, get(URL + "/workers").param("serviceType", "PAINTING"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private long approvedCompanyWithTeam() throws Exception {
         long id = createCompany("Ремонти", "123456789", "PLUMBING");
         approve(id);
@@ -224,7 +246,7 @@ class CompanyIntegrationTests {
 
     private ResultActions addMember(long actor, long companyId, long userId, String role) throws Exception {
         return asUser(actor, body(post(URL + "/" + companyId + "/members"),
-                "{\"userId\":%d,\"role\":\"%s\"}".formatted(userId, role)));
+                "{\"userId\":%d,\"role\":\"%s\",\"displayName\":\"Иван Петров\"}".formatted(userId, role)));
     }
 
     private ResultActions search(String name, String serviceType) throws Exception {

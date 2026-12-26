@@ -30,6 +30,9 @@ public class CompanyMember {
     @Enumerated(EnumType.STRING)
     private CompanyRole role;
 
+    @Column(name = "display_name", length = 150)
+    private String displayName;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @CreationTimestamp
     private Instant createdAt;

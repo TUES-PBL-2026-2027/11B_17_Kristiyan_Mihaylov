@@ -6,6 +6,7 @@ COPY gradle gradle
 COPY auth-service/build.gradle.kts auth-service/
 COPY gateway/build.gradle.kts gateway/
 COPY company-service/build.gradle.kts company-service/
+COPY job-service/build.gradle.kts job-service/
 RUN chmod +x gradlew && ./gradlew :company-service:dependencies --no-daemon > /dev/null
 
 COPY company-service/src company-service/src

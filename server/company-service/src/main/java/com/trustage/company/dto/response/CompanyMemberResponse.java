@@ -9,6 +9,7 @@ public record CompanyMemberResponse(Long id,
                                     Long companyId,
                                     Long userId,
                                     CompanyRole role,
+                                    String displayName,
                                     Instant createdAt) {
 
     public static CompanyMemberResponse from(CompanyMember member) {
@@ -17,6 +18,7 @@ public record CompanyMemberResponse(Long id,
                 member.getCompany().getId(),
                 member.getUserId(),
                 member.getRole(),
+                member.getDisplayName(),
                 member.getCreatedAt()
         );
     }
