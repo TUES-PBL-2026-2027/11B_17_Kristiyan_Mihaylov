@@ -89,6 +89,7 @@ export type Offer = {
   price: number;
   description: string;
   deadline: string;
+  updateIntervalDays: number;
   status: OfferStatus;
 };
 
@@ -106,10 +107,24 @@ export type Job = {
   price: number;
   deadline: string;
   status: JobStatus;
+  updateIntervalDays: number;
+  nextUpdateDue: string | null;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
 };
+
+export type JobUpdate = {
+  id: number;
+  jobId: number;
+  authorId: number;
+  comment: string;
+  photos: { id: number; contentType: string }[];
+  late: boolean;
+  createdAt: string;
+};
+
+export type UpdateStats = { companyId: number; onTimePercent: number | null; total: number };
 
 export type JobAssignment = { id: number; jobId: number; workerId: number };
 

@@ -30,6 +30,8 @@ const translations: [RegExp, string][] = [
   [/is not completed yet/, 'Можеш да оцениш, след като ремонтът завърши.'],
   [/status cannot change/, 'Статусът вече е сменен. Опресни екрана.'],
   [/already completed or cancelled/, 'Обектът вече е приключен.'],
+  [/Only JPEG and PNG/, 'Снимките трябва да са JPEG или PNG.'],
+  [/can have up to/, 'Можеш да добавиш най-много 5 снимки.'],
   [/was not found/, 'Не е намерено или нямаш достъп.'],
 ];
 
@@ -40,6 +42,7 @@ const byStatus: Record<number, string> = {
   403: 'Нямаш право на това действие.',
   404: 'Не е намерено или нямаш достъп.',
   409: 'Данните вече са променени. Опресни и опитай пак.',
+  413: 'Снимките са твърде големи. Една снимка може да е до 5 MB.',
   503: 'Услугата временно не работи. Опитай след малко.',
 };
 
@@ -62,7 +65,8 @@ const fieldMessages: Record<string, string> = {
   price: 'Въведи цена над 0, с до 2 знака след запетаята.',
   reason: 'Напиши причина.',
   rating: 'Избери от 1 до 5 звезди.',
-  comment: 'До 1000 знака.',
+  comment: 'Напиши до 1000 знака.',
+  updateIntervalDays: 'Избери колко често ще има ъпдейт.',
 };
 
 export function errorMessage(error: unknown): string {

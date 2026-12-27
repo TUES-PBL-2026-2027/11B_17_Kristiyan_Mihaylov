@@ -25,6 +25,9 @@ export function daysFromToday(days: number): Date {
 
 export const price = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
 
+export const updateInterval = (days: number) =>
+  days === 1 ? 'всеки ден' : days === 7 ? 'всяка седмица' : `на всеки ${days} дни`;
+
 export const reviewCount = (count: number) => (count === 1 ? '1 оценка' : `${count} оценки`);
 
 export const companyCount = (count: number) => (count === 1 ? '1 фирма' : `${count} фирми`);

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Company, Job, JobRequest, ServiceType } from '@/api/types';
 import { calendarDate, dateTime, decimal, price, reviewCount } from '@/format';
 import { jobStatusLabels, requestStatusLabel, serviceInfo, services, type IconName } from '@/labels';
-import { useCompanyRating, type Order } from '@/queries';
+import { isUpdateOverdue, useCompanyRating, useUpdateStats, type Order } from '@/queries';
 import { colors, fonts, gradients, radius, shadows } from '@/theme';
 import { Avatar, Badge, Card, Chip, Fact, IconTile, Text } from './ui';
 
@@ -94,6 +94,34 @@ export function Rating({ companyId, onDark = false }: { companyId: number; onDar
       </Text>
       <Text variant="small" style={onDark && { color: colors.onDark }}>
         {reviewCount(data.reviewCount)}
+      </Text>
+    </View>
+  );
+}
+
+export function OnTimeUpdates({ companyId, onDark = false }: { companyId: number; onDark?: boolean }) {
+  const { data } = useUpdateStats(companyId);
+  if (!data) {
+    return null;
+  }
+  if (data.onTimePercent === null) {
+    return (
+      <View style={styles.rating}>
+        <Ionicons name="time-outline" size={16} color={onDark ? colors.onDark : colors.muted} />
+        <Text variant="small" style={onDark && { color: colors.onDark }}>
+          Още няма ъпдейти по време на ремонт
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.rating}>
+      <Ionicons name="time" size={16} color={onDark ? colors.surface : colors.bright} />
+      <Text variant="strong" style={onDark && { color: colors.surface }}>
+        {`${data.onTimePercent}%`}
+      </Text>
+      <Text variant="small" style={onDark && { color: colors.onDark }}>
+        ъпдейти навреме
       </Text>
     </View>
   );
@@ -211,7 +239,13 @@ export function JobCard({ job }: { job: Job }) {
       </View>
       <Fact icon="flag">{`Срок ${calendarDate(job.deadline)}`}</Fact>
       <Fact icon="location">{`${job.city}, ${job.address}`}</Fact>
-      <Badge {...jobStatusLabels[job.status]} />
+      {job.status === 'IN_PROGRESS' && job.nextUpdateDue ? (
+        <Fact icon="camera">{`Ъпдейт до ${dateTime(job.nextUpdateDue)}`}</Fact>
+      ) : null}
+      <View style={styles.wrap}>
+        <Badge {...jobStatusLabels[job.status]} />
+        {isUpdateOverdue(job) ? <Badge label="Закъснява ъпдейт" tone="danger" /> : null}
+      </View>
     </Card>
   );
 }

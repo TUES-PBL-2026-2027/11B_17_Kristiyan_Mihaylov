@@ -4,7 +4,7 @@ import { fieldError } from '@/api/errors';
 import { companyService, type CompanyUpdate } from '@/api/company-service';
 import type { Company, CompanyRole } from '@/api/types';
 import { cleaned, CompanyFields } from '@/components/company-form';
-import { JobCard, Rating, RequestCard } from '@/components/domain';
+import { JobCard, OnTimeUpdates, Rating, RequestCard } from '@/components/domain';
 import {
   Avatar,
   Badge,
@@ -61,7 +61,10 @@ export default function CompanyTab() {
       hero={
         <Hero title={company.companyName} subtitle={`${serviceLabel(company.serviceType)}, ${company.city}`}>
           {company.status === 'APPROVED' ? (
-            <Rating companyId={company.id} onDark />
+            <>
+              <Rating companyId={company.id} onDark />
+              <OnTimeUpdates companyId={company.id} onDark />
+            </>
           ) : (
             <Badge {...companyStatusLabels[company.status]} />
           )}

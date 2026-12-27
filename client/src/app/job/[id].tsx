@@ -6,6 +6,7 @@ import { jobService } from '@/api/job-service';
 import type { Job, JobStatus } from '@/api/types';
 import { ProgressRail } from '@/components/domain';
 import { StarPicker } from '@/components/pickers';
+import { Updates } from '@/components/updates';
 import {
   Badge,
   Button,
@@ -32,6 +33,7 @@ import {
   useCompany,
   useCompanyWorkers,
   useJob,
+  useJobUpdates,
   useJobWorkers,
   useMemberships,
   useMyReviews,
@@ -56,6 +58,7 @@ function JobDetails({ job, refresh }: { job: Job; refresh: () => Promise<unknown
   const { user } = useSession();
   const { data: memberships } = useMemberships();
   const company = useCompany(job.companyId);
+  const updates = useJobUpdates(job.id);
   const team = useJobWorkers(job.id);
   const isClient = job.clientId === user?.id;
   const isManager = canManage(memberships, job.companyId);
@@ -65,7 +68,7 @@ function JobDetails({ job, refresh }: { job: Job; refresh: () => Promise<unknown
   const active = job.status === 'SCHEDULED' || job.status === 'IN_PROGRESS';
 
   return (
-    <Screen onRefresh={() => Promise.all([refresh(), team.refetch()])}>
+    <Screen onRefresh={() => Promise.all([refresh(), team.refetch(), updates.refetch()])}>
       <View style={styles.header}>
         <Badge {...jobStatusLabels[job.status]} />
         <Text variant="title">{job.title}</Text>
@@ -89,6 +92,7 @@ function JobDetails({ job, refresh }: { job: Job; refresh: () => Promise<unknown
                 <ReviewForm jobId={job.id} />
               )
             ) : null}
+            <Updates job={job} canPost={active && (isManager || isAssigned)} />
             <Team job={job} editable={isManager && active} />
           </>
         }

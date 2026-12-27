@@ -4,9 +4,12 @@ import { Empty, Grid, Hero, Loading, LoadError, Screen, Segments } from '@/compo
 import { useAssignedJobs, useMyInspections } from '@/queries';
 
 export default function Work() {
-  const [view, setView] = useState<'inspections' | 'jobs'>('inspections');
+  const [chosen, setChosen] = useState<'inspections' | 'jobs'>();
   const inspections = useMyInspections();
   const jobs = useAssignedJobs();
+  const hasActiveJob = !!jobs.data?.some(({ status }) => status === 'SCHEDULED' || status === 'IN_PROGRESS');
+  const view = chosen ?? (hasActiveJob ? 'jobs' : 'inspections');
+  const deciding = !chosen && jobs.isPending;
   const current = view === 'inspections' ? inspections : jobs;
 
   return (
@@ -18,7 +21,7 @@ export default function Work() {
     >
       <Segments
         value={view}
-        onChange={setView}
+        onChange={setChosen}
         options={[
           { value: 'inspections', label: 'Огледи' },
           { value: 'jobs', label: 'Обекти' },
@@ -26,13 +29,13 @@ export default function Work() {
       />
       {current.isError ? (
         <LoadError error={current.error} onRetry={() => void current.refetch()} />
-      ) : !current.data ? (
+      ) : deciding || !current.data ? (
         <Loading />
       ) : current.data.length === 0 ? (
         view === 'inspections' ? (
           <Empty title="Няма огледи" text="Когато клиент избере теб, огледът ще се появи тук." />
         ) : (
-          <Empty title="Няма обекти" text="Мениджърът те добавя в екипа за всеки обект." />
+          <Empty title="Няма обекти" text="Обектът се появява, когато клиентът приеме цената." />
         )
       ) : (
         <Grid min={340}>

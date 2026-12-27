@@ -1,5 +1,16 @@
 import { request } from './http';
-import type { AvailableCompany, Job, JobAssignment, JobRequest, JobStatus, Offer, ServiceType } from './types';
+import { readPhoto } from './upload';
+import type {
+  AvailableCompany,
+  Job,
+  JobAssignment,
+  JobRequest,
+  JobStatus,
+  JobUpdate,
+  Offer,
+  ServiceType,
+  UpdateStats,
+} from './types';
 
 export type NewJobRequest = {
   companyId: number;
@@ -12,7 +23,15 @@ export type NewJobRequest = {
   desiredDeadline: string;
 };
 
-export type NewOffer = { price: number; description: string; deadline: string };
+export type NewOffer = { price: number; description: string; deadline: string; updateIntervalDays: number };
+
+async function updateForm(comment: string, photos: string[]): Promise<FormData> {
+  const form = new FormData();
+  form.append('comment', comment);
+  const files = await Promise.all(photos.map(readPhoto));
+  files.forEach((file, index) => form.append('photos', file, `photo-${index + 1}.jpg`));
+  return form;
+}
 
 export const jobService = {
   availableCompanies: (query: { serviceType: ServiceType; city: string; inspectionAt: string }) =>
@@ -34,6 +53,12 @@ export const jobService = {
   assignedJobs: () => request<Job[]>('GET', '/jobs/assigned'),
   companyJobs: (companyId: number) => request<Job[]>('GET', '/jobs', { query: { companyId } }),
   changeStatus: (id: number, status: JobStatus) => request<Job>('PATCH', `/jobs/${id}/status`, { body: { status } }),
+  jobUpdates: (id: number) => request<JobUpdate[]>('GET', `/jobs/${id}/updates`),
+  createUpdate: async (id: number, comment: string, photos: string[]) =>
+    request<JobUpdate>('POST', `/jobs/${id}/updates`, { body: await updateForm(comment, photos) }),
+  updatePhoto: (id: number, photoId: number) =>
+    request<string>('GET', `/jobs/${id}/updates/photos/${photoId}`, { image: true }),
+  updateStats: (companyId: number) => request<UpdateStats>('GET', '/jobs/update-stats', { query: { companyId } }),
   jobWorkers: (id: number) => request<JobAssignment[]>('GET', `/jobs/${id}/workers`),
   assignWorker: (id: number, workerId: number) =>
     request<JobAssignment>('POST', `/jobs/${id}/workers`, { body: { workerId } }),

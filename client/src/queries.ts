@@ -73,7 +73,8 @@ export const useMyJobs = (enabled = true) => useQuery({ queryKey: ['my-jobs'], q
 
 export const useMyInspections = () => useQuery({ queryKey: ['my-inspections'], queryFn: jobService.myInspections });
 
-export const useAssignedJobs = () => useQuery({ queryKey: ['assigned-jobs'], queryFn: jobService.assignedJobs });
+export const useAssignedJobs = (enabled = true) =>
+  useQuery({ queryKey: ['assigned-jobs'], queryFn: jobService.assignedJobs, enabled });
 
 export const useCompanyRequests = (companyId: number) =>
   useQuery({ queryKey: ['company-requests', companyId], queryFn: () => jobService.companyRequests(companyId) });
@@ -88,6 +89,22 @@ export const useJob = (id: number) => useQuery({ queryKey: ['job', id], queryFn:
 
 export const useJobWorkers = (id: number) =>
   useQuery({ queryKey: ['job-workers', id], queryFn: () => jobService.jobWorkers(id) });
+
+export const isUpdateOverdue = ({ status, nextUpdateDue }: Job) =>
+  status === 'IN_PROGRESS' && !!nextUpdateDue && new Date(nextUpdateDue) < new Date();
+
+export const useJobUpdates = (id: number) =>
+  useQuery({ queryKey: ['job-updates', id], queryFn: () => jobService.jobUpdates(id) });
+
+export const usePhoto = (jobId: number, photoId: number) =>
+  useQuery({
+    queryKey: ['photo', jobId, photoId],
+    queryFn: () => jobService.updatePhoto(jobId, photoId),
+    staleTime: 'static',
+  });
+
+export const useUpdateStats = (companyId: number) =>
+  useQuery({ queryKey: ['update-stats', companyId], queryFn: () => jobService.updateStats(companyId) });
 
 export const useCompanies = (serviceType?: ServiceType) =>
   useQuery({

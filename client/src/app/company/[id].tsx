@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { Review } from '@/api/types';
 import { BookingPanel } from '@/components/booking';
-import { CompanyCover, Rating, StarRow } from '@/components/domain';
+import { CompanyCover, OnTimeUpdates, Rating, StarRow } from '@/components/domain';
 import {
   Avatar,
   Badge,
@@ -63,7 +63,10 @@ export default function CompanyScreen() {
                 </View>
               ) : null}
             </View>
-            <Rating companyId={companyId} />
+            <View style={styles.scores}>
+              <Rating companyId={companyId} />
+              <OnTimeUpdates companyId={companyId} />
+            </View>
           </View>
         </View>
       </View>
@@ -171,6 +174,7 @@ const styles = StyleSheet.create({
   profileBody: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 16, padding: 20, paddingTop: 0 },
   avatar: { marginTop: -40, padding: 5, borderRadius: 30, backgroundColor: colors.surface },
   profileText: { flexGrow: 1, flexShrink: 1, flexBasis: 230, gap: 6, paddingTop: 12 },
+  scores: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   verified: {
     flexDirection: 'row',

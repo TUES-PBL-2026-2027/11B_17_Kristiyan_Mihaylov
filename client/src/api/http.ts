@@ -4,9 +4,15 @@ import { tokenStorage } from './token-storage';
 import type { AuthResponse } from './types';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-type Options = { body?: unknown; query?: Record<string, string | number | undefined>; anonymous?: boolean };
+type Options = {
+  body?: unknown;
+  query?: Record<string, string | number | undefined>;
+  anonymous?: boolean;
+  image?: boolean;
+};
 
 const TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 90000;
 
 let accessToken: string | null = null;
 let refreshing: Promise<AuthResponse | null> | null = null;
@@ -26,7 +32,16 @@ export async function clearTokens() {
   await tokenStorage.clear();
 }
 
-async function send<T>(method: Method, path: string, { body, query, anonymous }: Options): Promise<T> {
+async function toDataUrl(response: Response): Promise<string> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = '';
+  for (let start = 0; start < bytes.length; start += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 8192));
+  }
+  return `data:${response.headers.get('Content-Type') ?? 'image/jpeg'};base64,${btoa(binary)}`;
+}
+
+async function send<T>(method: Method, path: string, { body, query, anonymous, image }: Options): Promise<T> {
   const params = new URLSearchParams();
   Object.entries(query ?? {}).forEach(([key, value]) => {
     if (value !== undefined && value !== '') {
@@ -35,7 +50,8 @@ async function send<T>(method: Method, path: string, { body, query, anonymous }:
   });
   const search = params.toString();
   const headers: Record<string, string> = {};
-  if (body !== undefined) {
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
   if (!anonymous && accessToken) {
@@ -43,16 +59,19 @@ async function send<T>(method: Method, path: string, { body, query, anonymous }:
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
   let response: Response;
   let text: string;
   try {
     response = await fetch(`${API_URL}${path}${search ? `?${search}` : ''}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
+    if (image && response.ok) {
+      return (await toDataUrl(response)) as T;
+    }
     text = await response.text();
   } catch {
     throw new ApiError(0, 'Network request failed');

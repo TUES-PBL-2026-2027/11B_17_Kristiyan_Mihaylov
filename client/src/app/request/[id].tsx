@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   Columns,
   ConfirmButton,
   ErrorNotice,
@@ -24,11 +25,12 @@ import {
   Section,
   Text,
 } from '@/components/ui';
-import { calendarDate, dateTime, isoDate, price } from '@/format';
+import { calendarDate, dateTime, isoDate, price, updateInterval } from '@/format';
 import { requestStatusLabel } from '@/labels';
 import {
   canManage,
   useAction,
+  useAssignedJobs,
   useCompany,
   useCompanyJobs,
   useCompanyWorkers,
@@ -71,7 +73,10 @@ function RequestDetails({ request, refresh }: { request: JobRequest; refresh: ()
   const accepted = request.status === 'ACCEPTED';
   const myJobs = useMyJobs(accepted && isClient);
   const companyJobs = useCompanyJobs(request.companyId, accepted && !isClient && isManager);
-  const job = (isClient ? myJobs : companyJobs).data?.find(({ jobRequestId }) => jobRequestId === request.id);
+  const assignedJobs = useAssignedJobs(accepted && !isClient && !isManager);
+  const job = (isClient ? myJobs : isManager ? companyJobs : assignedJobs).data?.find(
+    ({ jobRequestId }) => jobRequestId === request.id,
+  );
   const offer = offers.data?.[0];
   const open = request.status === 'OPEN';
   const inspected = new Date(request.inspectionAt) <= new Date();
@@ -98,7 +103,7 @@ function RequestDetails({ request, refresh }: { request: JobRequest; refresh: ()
             {offer ? <OfferCard offer={offer} canDecide={isClient && open} /> : null}
             {job ? (
               <Button
-                label="Към обекта"
+                label={isClient ? 'Към обекта' : 'Към обекта и ъпдейтите'}
                 icon="arrow-forward"
                 onPress={() => router.push({ pathname: '/job/[id]', params: { id: job.id } })}
               />
@@ -151,6 +156,7 @@ function OfferCard({ offer, canDecide }: { offer: Offer; canDecide: boolean }) {
         <Text variant="display">{price(offer.price)}</Text>
         <Text>{offer.description}</Text>
         <Fact icon="flag">{`Готово до ${calendarDate(offer.deadline)}`}</Fact>
+        <Fact icon="camera">{`Ъпдейт от обекта ${updateInterval(offer.updateIntervalDays)}`}</Fact>
       </Card>
       {canDecide && offer.status === 'PENDING' ? (
         <>
@@ -176,6 +182,8 @@ function OfferCard({ offer, canDecide }: { offer: Offer; canDecide: boolean }) {
   );
 }
 
+const updateIntervals = [1, 2, 3, 5, 7];
+
 function OfferForm({ requestId, suggestedDeadline }: { requestId: number; suggestedDeadline: string }) {
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -183,9 +191,10 @@ function OfferForm({ requestId, suggestedDeadline }: { requestId: number; sugges
     const today = isoDate(new Date());
     return suggestedDeadline < today ? today : suggestedDeadline;
   });
+  const [updateIntervalDays, setUpdateIntervalDays] = useState(2);
   const [amountError, setAmountError] = useState<string>();
   const send = useAction((value: number) =>
-    jobService.createOffer(requestId, { price: value, description: description.trim(), deadline }),
+    jobService.createOffer(requestId, { price: value, description: description.trim(), deadline, updateIntervalDays }),
   );
   const submit = () => {
     const normalized = amount.trim().replace(',', '.');
@@ -217,6 +226,20 @@ function OfferForm({ requestId, suggestedDeadline }: { requestId: number; sugges
       />
       <Text variant="strong">Готово до</Text>
       <DayPicker value={deadline} onChange={setDeadline} days={60} />
+      <View style={styles.interval}>
+        <Text variant="strong">Колко често ще пускате ъпдейт</Text>
+        <View style={styles.wrap}>
+          {updateIntervals.map((days) => (
+            <Chip
+              key={days}
+              label={updateInterval(days)}
+              selected={days === updateIntervalDays}
+              onPress={() => setUpdateIntervalDays(days)}
+            />
+          ))}
+        </View>
+        <Text variant="small">Клиентът приема този срок с цената. Закъсненията се виждат в профила на фирмата.</Text>
+      </View>
       <ErrorNotice error={send.error} />
       <Button label="Изпрати цената" onPress={submit} loading={send.isPending} />
     </Section>
@@ -255,4 +278,8 @@ function DeclineRequest({ id }: { id: number }) {
   );
 }
 
-const styles = StyleSheet.create({ header: { gap: 10 } });
+const styles = StyleSheet.create({
+  header: { gap: 10 },
+  interval: { gap: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});
