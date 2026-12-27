@@ -11,6 +11,7 @@ server {
     add_header Referrer-Policy no-referrer always;
 
     location /api/ {
+        client_max_body_size 26m;
         proxy_pass ${GATEWAY_URL};
         proxy_set_header Host $http_host;
         proxy_set_header Origin "";

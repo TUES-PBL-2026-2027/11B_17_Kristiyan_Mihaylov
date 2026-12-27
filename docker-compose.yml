@@ -81,6 +81,9 @@ services:
       DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
       COMPANY_SERVICE_URL: http://company-service:8082
+      PHOTOS_DIRECTORY: /app/photos
+    volumes:
+      - job-photos:/app/photos
     depends_on:
       postgres:
         condition: service_healthy
@@ -152,3 +155,4 @@ services:
 
 volumes:
   postgres-data:
+  job-photos:

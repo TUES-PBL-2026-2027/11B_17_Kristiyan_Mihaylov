@@ -24,9 +24,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({JobRequestNotFoundException.class, OfferNotFoundException.class,
             CompanyNotFoundException.class, JobNotFoundException.class,
-            AssignmentNotFoundException.class})
+            AssignmentNotFoundException.class, PhotoNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidPhotoException.class)
+    public ProblemDetail handleInvalidPhoto(InvalidPhotoException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler({JobRequestNotOpenException.class, OfferNotPendingException.class,

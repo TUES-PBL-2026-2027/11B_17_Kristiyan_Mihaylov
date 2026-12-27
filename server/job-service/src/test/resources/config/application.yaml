@@ -1,0 +1,3 @@
+app:
+  photos:
+    directory: build/test-photos

@@ -4,3 +4,4 @@ build/
 .env
 *.pem
 .DS_Store
+server/job-service/photos/

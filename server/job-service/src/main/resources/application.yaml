@@ -1,14 +1,22 @@
 server:
   port: 8083
+  tomcat:
+    max-swallow-size: 30MB
 
 app:
   services:
     auth: ${AUTH_SERVICE_URL:http://localhost:8081}
     company: ${COMPANY_SERVICE_URL:http://localhost:8082}
+  photos:
+    directory: ${PHOTOS_DIRECTORY:./photos}
 
 spring:
   application:
     name: job-service
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 26MB
   http:
     clients:
       connect-timeout: 2s

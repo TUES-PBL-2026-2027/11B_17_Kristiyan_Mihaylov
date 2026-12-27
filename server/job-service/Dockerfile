@@ -18,6 +18,7 @@ WORKDIR /app
 
 RUN useradd --system --uid 1001 spring
 COPY --from=build /workspace/job-service/build/libs/*.jar app.jar
+RUN mkdir photos && chown spring photos
 USER spring
 
 EXPOSE 8083

@@ -21,9 +21,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Duration;
@@ -36,8 +38,10 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -225,6 +229,32 @@ class JobIntegrationTests {
     }
 
     @Test
+    void updatePhotosAreVisibleOnlyInsideTheJob() throws Exception {
+        long jobId = createJob();
+        String updates = JOBS + "/" + jobId + "/updates";
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+
+        ResultActions created = as(WORKER, multipart(updates)
+                .file(new MockMultipartFile("photos", "pipe.jpg", "image/jpeg", jpeg))
+                .param("comment", "Новата тръба")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.photos.length()").value(1))
+                .andExpect(jsonPath("$.photos[0].contentType").value("image/jpeg"));
+        int photoId = JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.photos[0].id");
+        String photo = updates + "/photos/" + photoId;
+
+        as(CLIENT, get(photo)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(content().bytes(jpeg));
+        as(CLIENT, get(updates + "/photos/999999")).andExpect(status().isNotFound());
+        as(STRANGER, get(photo)).andExpect(status().isNotFound());
+        mockMvc.perform(get(photo)).andExpect(status().isUnauthorized());
+
+        as(WORKER, multipart(updates)
+                .file(new MockMultipartFile("photos", "fake.jpg", "image/jpeg", "text".getBytes()))
+                .param("comment", "Фалшива снимка")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsInvalidData() throws Exception {
         search(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest());
         createRequest(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest())
@@ -290,7 +320,7 @@ class JobIntegrationTests {
     }
 
     private ResultActions postUpdate(long userId, String url, String comment) throws Exception {
-        return as(userId, body(post(url), "{\"comment\":\"%s\"}".formatted(comment)));
+        return as(userId, multipart(url).param("comment", comment));
     }
 
     private ResultActions changeStatus(long userId, long jobId, String status) throws Exception {
@@ -305,7 +335,7 @@ class JobIntegrationTests {
         return request.contentType(MediaType.APPLICATION_JSON).content(json);
     }
 
-    private ResultActions as(long userId, MockHttpServletRequestBuilder request) throws Exception {
+    private ResultActions as(long userId, AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         return mockMvc.perform(request.with(jwt().jwt(token -> token.subject(String.valueOf(userId)))));
     }
 }

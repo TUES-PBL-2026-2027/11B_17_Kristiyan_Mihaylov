@@ -6,6 +6,8 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "job_updates")
@@ -27,6 +29,10 @@ public class JobUpdate {
 
     @Column(name = "comment", nullable = false, length = 1000)
     private String comment;
+
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "jobUpdate", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    private List<JobUpdatePhoto> photos = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     @CreationTimestamp
