@@ -6,6 +6,8 @@ import com.trustage.job.client.CompanyInfo;
 import com.trustage.job.client.CompanyRole;
 import com.trustage.job.client.CompanyStatus;
 import com.trustage.job.client.CompanyWorkers;
+import com.trustage.job.client.UserClient;
+import com.trustage.job.client.UserInfo;
 import com.trustage.job.client.Worker;
 import com.trustage.job.entity.JobRequest;
 import com.trustage.job.entity.enums.ServiceType;
@@ -61,6 +63,8 @@ class JobIntegrationTests {
     private JobRequestRepository jobRequestRepository;
     @MockitoBean
     private CompanyClient companyClient;
+    @MockitoBean
+    private UserClient userClient;
 
     @BeforeEach
     void setUp() {
@@ -72,6 +76,7 @@ class JobIntegrationTests {
         when(companyClient.findWorkers(COMPANY)).thenReturn(Optional.of(company));
         when(companyClient.findCompany(COMPANY))
                 .thenReturn(Optional.of(new CompanyInfo(COMPANY, CompanyStatus.APPROVED)));
+        when(userClient.getCurrentUser()).thenReturn(new UserInfo("Мария", "Иванова", "+359888123456"));
         when(companyClient.findRole(COMPANY, MANAGER)).thenReturn(Optional.of(CompanyRole.MANAGER));
         when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.of(CompanyRole.WORKER));
     }
@@ -106,7 +111,9 @@ class JobIntegrationTests {
 
         assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
         as(CLIENT, get(JOBS + "/" + jobId + "/workers")).andExpect(jsonPath("$[0].workerId").value(WORKER));
-        as(WORKER, get(JOBS + "/assigned")).andExpect(jsonPath("$[0].id").value(jobId));
+        as(WORKER, get(JOBS + "/assigned"))
+                .andExpect(jsonPath("$[0].id").value(jobId))
+                .andExpect(jsonPath("$[0].clientPhone").value("+359888123456"));
 
         changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk());
         changeStatus(WORKER, jobId, "COMPLETED").andExpect(status().isOk());
@@ -122,7 +129,10 @@ class JobIntegrationTests {
 
         as(CLIENT, get(REQUESTS + "/my")).andExpect(jsonPath("$.length()").value(1));
         as(CLIENT, get(JOBS + "/my")).andExpect(jsonPath("$[0].id").value(jobId));
-        as(WORKER, get(REQUESTS + "/inspections")).andExpect(jsonPath("$.length()").value(1));
+        as(WORKER, get(REQUESTS + "/inspections"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].clientName").value("Мария Иванова"))
+                .andExpect(jsonPath("$[0].clientPhone").value("+359888123456"));
         as(STRANGER, get(REQUESTS + "/my")).andExpect(jsonPath("$.length()").value(0));
         as(STRANGER, get(JOBS + "/my")).andExpect(jsonPath("$.length()").value(0));
 

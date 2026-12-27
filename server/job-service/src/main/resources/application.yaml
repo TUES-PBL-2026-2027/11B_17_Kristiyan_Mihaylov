@@ -3,6 +3,7 @@ server:
 
 app:
   services:
+    auth: ${AUTH_SERVICE_URL:http://localhost:8081}
     company: ${COMPANY_SERVICE_URL:http://localhost:8082}
 
 spring:
@@ -24,7 +25,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${AUTH_SERVICE_URL:http://localhost:8081}/.well-known/jwks.json
+          jwk-set-uri: ${app.services.auth}/.well-known/jwks.json
           issuer-uri: trustage-auth
           authorities-claim-name: role
           authority-prefix: ROLE_

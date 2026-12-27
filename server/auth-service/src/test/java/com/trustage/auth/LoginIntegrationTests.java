@@ -102,6 +102,27 @@ class LoginIntegrationTests {
     }
 
     @Test
+    void loggedInUserFindsOnlyActiveUsersByEmail() throws Exception {
+        String header = "Bearer " + read(body(login(EMAIL, PASSWORD)), "accessToken");
+
+        mockMvc.perform(get("/api/v1/auth/users").param("email", EMAIL)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/auth/users").param("email", "Ivan@Example.com").header("Authorization", header))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(user.getId()))
+                .andExpect(jsonPath("$.firstName").value("Ivan"))
+                .andExpect(jsonPath("$.phoneNumber").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        mockMvc.perform(get("/api/v1/auth/users").param("email", "missing@example.com").header("Authorization", header))
+                .andExpect(status().isNotFound());
+
+        user = userRepository.findByEmail(EMAIL).orElseThrow();
+        user.setEmailVerified(false);
+        userRepository.save(user);
+        mockMvc.perform(get("/api/v1/auth/users").param("email", EMAIL).header("Authorization", header))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void meRejectsMissingAndTamperedToken() throws Exception {
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
 

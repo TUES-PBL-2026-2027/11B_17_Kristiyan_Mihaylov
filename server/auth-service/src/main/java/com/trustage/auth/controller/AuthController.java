@@ -8,6 +8,7 @@ import com.trustage.auth.dto.request.ResendVerificationRequest;
 import com.trustage.auth.dto.request.ResetPasswordRequest;
 import com.trustage.auth.dto.response.AuthResponse;
 import com.trustage.auth.dto.response.MessageResponse;
+import com.trustage.auth.dto.response.UserLookupResponse;
 import com.trustage.auth.dto.response.UserResponse;
 import com.trustage.auth.service.AuthService;
 import com.trustage.auth.service.EmailVerificationService;
@@ -77,6 +78,11 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(authService.getCurrentUser(Long.valueOf(jwt.getSubject())));
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<UserLookupResponse> findByEmail(@RequestParam String email) {
+        return ResponseEntity.ok(authService.findByEmail(email));
     }
 
     @PostMapping("/forgot-password")

@@ -32,9 +32,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    @ExceptionHandler({CompanyNotFoundException.class, MemberNotFoundException.class})
+    @ExceptionHandler({CompanyNotFoundException.class, MemberNotFoundException.class, UserNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(AuthServiceUnavailableException.class)
+    public ProblemDetail handleUnavailable(AuthServiceUnavailableException ex) {
+        log.error("Call to auth-service failed", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(AccessDeniedException.class)

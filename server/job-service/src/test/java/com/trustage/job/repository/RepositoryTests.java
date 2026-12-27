@@ -118,6 +118,8 @@ class RepositoryTests {
     private JobRequest saveRequest(Instant inspectionAt) {
         JobRequest request = new JobRequest();
         request.setClientId(CLIENT);
+        request.setClientName("Мария Иванова");
+        request.setClientPhone("+359888123456");
         request.setCompanyId(COMPANY);
         request.setWorkerId(WORKER);
         request.setInspectionAt(inspectionAt);

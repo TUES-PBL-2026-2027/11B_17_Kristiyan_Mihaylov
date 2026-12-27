@@ -2,6 +2,8 @@ package com.trustage.job.service;
 
 import com.trustage.job.client.CompanyClient;
 import com.trustage.job.client.CompanyWorkers;
+import com.trustage.job.client.UserClient;
+import com.trustage.job.client.UserInfo;
 import com.trustage.job.dto.request.CreateJobRequest;
 import com.trustage.job.dto.response.AvailableCompanyResponse;
 import com.trustage.job.dto.response.JobRequestResponse;
@@ -30,15 +32,18 @@ public class JobRequestServiceImplementation implements JobRequestService {
     private final JobRequestRepository jobRequestRepository;
     private final OfferRepository offerRepository;
     private final CompanyClient companyClient;
+    private final UserClient userClient;
     private final CompanyAccess companyAccess;
 
     JobRequestServiceImplementation(JobRequestRepository jobRequestRepository,
                                     OfferRepository offerRepository,
                                     CompanyClient companyClient,
+                                    UserClient userClient,
                                     CompanyAccess companyAccess) {
         this.jobRequestRepository = jobRequestRepository;
         this.offerRepository = offerRepository;
         this.companyClient = companyClient;
+        this.userClient = userClient;
         this.companyAccess = companyAccess;
     }
 
@@ -73,8 +78,12 @@ public class JobRequestServiceImplementation implements JobRequestService {
             throw new WorkerNotAvailableException(request.workerId());
         }
 
+        UserInfo client = userClient.getCurrentUser();
+
         JobRequest jobRequest = new JobRequest();
         jobRequest.setClientId(clientId);
+        jobRequest.setClientName(client.fullName());
+        jobRequest.setClientPhone(client.phoneNumber());
         jobRequest.setCompanyId(request.companyId());
         jobRequest.setWorkerId(request.workerId());
         jobRequest.setInspectionAt(request.inspectionAt());

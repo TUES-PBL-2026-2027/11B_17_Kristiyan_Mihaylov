@@ -4,6 +4,7 @@ import com.trustage.auth.config.JwtProperties;
 import com.trustage.auth.dto.request.LoginRequest;
 import com.trustage.auth.dto.request.RegisterRequest;
 import com.trustage.auth.dto.response.AuthResponse;
+import com.trustage.auth.dto.response.UserLookupResponse;
 import com.trustage.auth.dto.response.UserResponse;
 import com.trustage.auth.entity.User;
 import com.trustage.auth.exception.AccountDisabledException;
@@ -111,6 +112,15 @@ public class AuthServiceImplementation implements AuthService{
     public UserResponse getCurrentUser(Long userId) {
         return userRepository.findById(userId)
                 .map(UserResponse::from)
+                .orElseThrow(UserNotFoundException::new);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserLookupResponse findByEmail(String email) {
+        return userRepository.findByEmail(emailNormalizer.normalize(email))
+                .filter(user -> user.isEnabled() && user.isEmailVerified())
+                .map(UserLookupResponse::from)
                 .orElseThrow(UserNotFoundException::new);
     }
 

@@ -4,6 +4,8 @@ import com.trustage.job.TestcontainersConfiguration;
 import com.trustage.job.client.CompanyClient;
 import com.trustage.job.client.CompanyRole;
 import com.trustage.job.client.CompanyWorkers;
+import com.trustage.job.client.UserClient;
+import com.trustage.job.client.UserInfo;
 import com.trustage.job.client.Worker;
 import com.trustage.job.dto.request.CreateJobRequest;
 import com.trustage.job.dto.response.AvailableCompanyResponse;
@@ -58,6 +60,9 @@ class JobRequestServiceTests {
     @MockitoBean
     private CompanyClient companyClient;
 
+    @MockitoBean
+    private UserClient userClient;
+
     @BeforeEach
     void setUp() {
         jobRepository.deleteAll();
@@ -66,6 +71,7 @@ class JobRequestServiceTests {
                 List.of(new Worker(WORKER, "First"), new Worker(OTHER_WORKER, "Second")));
         when(companyClient.findWorkers(COMPANY)).thenReturn(Optional.of(company));
         when(companyClient.searchWorkers(ServiceType.PLUMBING, "Sofia")).thenReturn(List.of(company));
+        when(userClient.getCurrentUser()).thenReturn(new UserInfo("Мария", "Иванова", "+359888123456"));
         when(companyClient.findRole(COMPANY, MANAGER)).thenReturn(Optional.of(CompanyRole.MANAGER));
         when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.of(CompanyRole.WORKER));
     }

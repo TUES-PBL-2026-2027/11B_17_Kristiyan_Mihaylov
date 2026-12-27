@@ -30,7 +30,7 @@ public class CompanyMember {
     @Enumerated(EnumType.STRING)
     private CompanyRole role;
 
-    @Column(name = "display_name", length = 150)
+    @Column(name = "display_name", length = 201)
     private String displayName;
 
     @Column(name = "created_at", nullable = false, updatable = false)

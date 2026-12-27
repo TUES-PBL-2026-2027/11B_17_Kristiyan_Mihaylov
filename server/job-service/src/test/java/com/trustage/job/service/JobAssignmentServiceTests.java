@@ -152,6 +152,8 @@ class JobAssignmentServiceTests {
     private Long saveJob() {
         JobRequest request = new JobRequest();
         request.setClientId(CLIENT);
+        request.setClientName("Мария Иванова");
+        request.setClientPhone("+359888123456");
         request.setCompanyId(COMPANY);
         request.setWorkerId(WORKER);
         request.setInspectionAt(Instant.now().minus(Duration.ofDays(1)));

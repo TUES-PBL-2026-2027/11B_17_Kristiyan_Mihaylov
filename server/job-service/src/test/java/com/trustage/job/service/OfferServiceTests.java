@@ -6,6 +6,8 @@ import com.trustage.job.client.CompanyInfo;
 import com.trustage.job.client.CompanyRole;
 import com.trustage.job.client.CompanyStatus;
 import com.trustage.job.client.CompanyWorkers;
+import com.trustage.job.client.UserClient;
+import com.trustage.job.client.UserInfo;
 import com.trustage.job.client.Worker;
 import com.trustage.job.dto.request.CreateJobRequest;
 import com.trustage.job.dto.request.CreateOfferRequest;
@@ -72,6 +74,9 @@ class OfferServiceTests {
     @MockitoBean
     private CompanyClient companyClient;
 
+    @MockitoBean
+    private UserClient userClient;
+
     private Long jobRequestId;
 
     @BeforeEach
@@ -79,6 +84,7 @@ class OfferServiceTests {
         jobRepository.deleteAll();
         offerRepository.deleteAll();
         jobRequestRepository.deleteAll();
+        when(userClient.getCurrentUser()).thenReturn(new UserInfo("Мария", "Иванова", "+359888123456"));
         when(companyClient.findRole(COMPANY, MANAGER)).thenReturn(Optional.of(CompanyRole.MANAGER));
         when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.of(CompanyRole.WORKER));
         when(companyClient.findRole(COMPANY, STRANGER)).thenReturn(Optional.empty());

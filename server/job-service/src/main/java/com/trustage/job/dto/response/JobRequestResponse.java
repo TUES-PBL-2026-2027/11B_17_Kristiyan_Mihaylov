@@ -9,6 +9,8 @@ import java.time.LocalDate;
 
 public record JobRequestResponse(Long id,
                                  Long clientId,
+                                 String clientName,
+                                 String clientPhone,
                                  Long companyId,
                                  Long workerId,
                                  Instant inspectionAt,
@@ -25,6 +27,8 @@ public record JobRequestResponse(Long id,
         return new JobRequestResponse(
                 jobRequest.getId(),
                 jobRequest.getClientId(),
+                jobRequest.getClientName(),
+                jobRequest.getClientPhone(),
                 jobRequest.getCompanyId(),
                 jobRequest.getWorkerId(),
                 jobRequest.getInspectionAt(),

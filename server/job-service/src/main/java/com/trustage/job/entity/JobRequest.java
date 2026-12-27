@@ -25,6 +25,12 @@ public class JobRequest {
     @Column(name = "client_id", nullable = false)
     private Long clientId;
 
+    @Column(name = "client_name", nullable = false, length = 201)
+    private String clientName;
+
+    @Column(name = "client_phone", nullable = false, length = 20)
+    private String clientPhone;
+
     @Column(name = "company_id", nullable = false)
     private Long companyId;
 

@@ -1,5 +1,7 @@
 package com.trustage.company.service;
 
+import com.trustage.company.client.UserClient;
+import com.trustage.company.client.UserInfo;
 import com.trustage.company.dto.request.AddMemberRequest;
 import com.trustage.company.dto.response.CompanyMemberResponse;
 import com.trustage.company.entity.Company;
@@ -9,6 +11,7 @@ import com.trustage.company.entity.enums.CompanyStatus;
 import com.trustage.company.exception.CompanyNotApprovedException;
 import com.trustage.company.exception.MemberAlreadyExistsException;
 import com.trustage.company.exception.MemberNotFoundException;
+import com.trustage.company.exception.UserNotFoundException;
 import com.trustage.company.repository.CompanyMemberRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -19,9 +22,11 @@ import java.util.List;
 @Service
 public class CompanyMemberServiceImplementation implements CompanyMemberService {
     private final CompanyMemberRepository companyMemberRepository;
+    private final UserClient userClient;
 
-    CompanyMemberServiceImplementation(CompanyMemberRepository companyMemberRepository) {
+    CompanyMemberServiceImplementation(CompanyMemberRepository companyMemberRepository, UserClient userClient) {
         this.companyMemberRepository = companyMemberRepository;
+        this.userClient = userClient;
     }
 
     @Override
@@ -34,15 +39,19 @@ public class CompanyMemberServiceImplementation implements CompanyMemberService 
         if (company.getStatus() != CompanyStatus.APPROVED) {
             throw new CompanyNotApprovedException(companyId);
         }
-        if (companyMemberRepository.existsByCompanyIdAndUserId(companyId, request.userId())) {
-            throw new MemberAlreadyExistsException(request.userId());
+
+        UserInfo user = userClient.findByEmail(request.email())
+                .orElseThrow(() -> new UserNotFoundException(request.email()));
+
+        if (companyMemberRepository.existsByCompanyIdAndUserId(companyId, user.id())) {
+            throw new MemberAlreadyExistsException(user.id());
         }
 
         CompanyMember member = new CompanyMember();
         member.setCompany(company);
-        member.setUserId(request.userId());
+        member.setUserId(user.id());
         member.setRole(request.role());
-        member.setDisplayName(request.displayName());
+        member.setDisplayName(user.fullName());
         return CompanyMemberResponse.from(companyMemberRepository.save(member));
     }
 

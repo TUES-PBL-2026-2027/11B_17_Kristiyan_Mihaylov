@@ -1,6 +1,8 @@
 package com.trustage.company;
 
 import com.jayway.jsonpath.JsonPath;
+import com.trustage.company.client.UserClient;
+import com.trustage.company.client.UserInfo;
 import com.trustage.company.repository.CompanyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,11 +15,16 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,10 +50,16 @@ class CompanyIntegrationTests {
     private CompanyRepository companyRepository;
     @Autowired
     private JwtAuthenticationConverter jwtAuthenticationConverter;
+    @MockitoBean
+    private UserClient userClient;
 
     @BeforeEach
     void cleanDatabase() {
         companyRepository.deleteAll();
+        for (long userId : List.of(OWNER, MANAGER, WORKER, 20L, 21L)) {
+            when(userClient.findByEmail(email(userId)))
+                    .thenReturn(Optional.of(new UserInfo(userId, "Иван", "Петров")));
+        }
     }
 
     @Test
@@ -168,6 +181,16 @@ class CompanyIntegrationTests {
     }
 
     @Test
+    void unknownEmailCannotBecomeMember() throws Exception {
+        long id = approvedCompanyWithTeam();
+
+        addMember(OWNER, id, 404, "WORKER").andExpect(status().isNotFound());
+        asUser(OWNER, body(post(URL + "/" + id + "/members"), "{\"email\":\"wrong\",\"role\":\"WORKER\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").exists());
+    }
+
+    @Test
     void pendingCompanyCannotAddMembers() throws Exception {
         long id = createCompany("Ремонти", "123456789", "PLUMBING");
 
@@ -246,7 +269,11 @@ class CompanyIntegrationTests {
 
     private ResultActions addMember(long actor, long companyId, long userId, String role) throws Exception {
         return asUser(actor, body(post(URL + "/" + companyId + "/members"),
-                "{\"userId\":%d,\"role\":\"%s\",\"displayName\":\"Иван Петров\"}".formatted(userId, role)));
+                "{\"email\":\"%s\",\"role\":\"%s\"}".formatted(email(userId), role)));
+    }
+
+    private static String email(long userId) {
+        return "user" + userId + "@example.com";
     }
 
     private ResultActions search(String name, String serviceType) throws Exception {

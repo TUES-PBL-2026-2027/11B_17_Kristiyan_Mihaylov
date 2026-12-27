@@ -38,9 +38,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    @ExceptionHandler(CompanyServiceUnavailableException.class)
-    public ProblemDetail handleUnavailable(CompanyServiceUnavailableException ex) {
-        log.error("Call to company-service failed", ex);
+    @ExceptionHandler({CompanyServiceUnavailableException.class, AuthServiceUnavailableException.class})
+    public ProblemDetail handleUnavailable(RuntimeException ex) {
+        log.error("Call to another service failed", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
