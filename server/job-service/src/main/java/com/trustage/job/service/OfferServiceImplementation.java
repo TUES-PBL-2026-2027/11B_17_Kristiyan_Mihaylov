@@ -131,12 +131,26 @@ public class OfferServiceImplementation implements OfferService {
         job.setClientId(clientId);
         job.setCompanyId(offer.getCompanyId());
         Job savedJob = jobRepository.save(job);
+        assignInspectionWorker(savedJob, offer);
+        return JobResponse.from(savedJob);
+    }
+
+    private void assignInspectionWorker(Job job, Offer offer) {
+        Long workerId = offer.getJobRequest().getWorkerId();
+        boolean stillInCompany = companyClient.findWorkers(offer.getCompanyId())
+                .stream()
+                .flatMap(company -> company.workers().stream())
+                .anyMatch(worker -> worker.userId().equals(workerId));
+
+        if (!stillInCompany) {
+            return;
+        }
+
         JobAssignment assignment = new JobAssignment();
-        assignment.setJob(savedJob);
-        assignment.setWorkerId(offer.getJobRequest().getWorkerId());
+        assignment.setJob(job);
+        assignment.setWorkerId(workerId);
         assignment.setAssignedBy(offer.getCreatedBy());
         jobAssignmentRepository.save(assignment);
-        return JobResponse.from(savedJob);
     }
 
     private Offer findPendingOffer(Long clientId, Long offerId) {

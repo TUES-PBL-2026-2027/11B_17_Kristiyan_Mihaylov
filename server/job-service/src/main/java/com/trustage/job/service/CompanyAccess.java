@@ -5,6 +5,10 @@ import com.trustage.job.client.CompanyRole;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 @Component
 public class CompanyAccess {
     private final CompanyClient companyClient;
@@ -17,6 +21,16 @@ public class CompanyAccess {
         return companyClient.findRole(companyId, userId)
                 .filter(role -> role == CompanyRole.OWNER || role == CompanyRole.MANAGER)
                 .isPresent();
+    }
+
+    public boolean isMember(Long userId, Long companyId) {
+        return companyClient.findRole(companyId, userId).isPresent();
+    }
+
+    public Set<Long> findCompaniesOfMember(Long userId, Stream<Long> companyIds) {
+        return companyIds.distinct()
+                .filter(companyId -> isMember(userId, companyId))
+                .collect(Collectors.toSet());
     }
 
     public void requireCanManage(Long userId, Long companyId) {

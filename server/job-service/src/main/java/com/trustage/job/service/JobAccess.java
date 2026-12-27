@@ -1,5 +1,7 @@
 package com.trustage.job.service;
 
+import com.trustage.job.client.CompanyClient;
+import com.trustage.job.client.CompanyRole;
 import com.trustage.job.entity.Job;
 import com.trustage.job.exception.JobNotFoundException;
 import com.trustage.job.repository.JobAssignmentRepository;
@@ -11,13 +13,16 @@ public class JobAccess {
     private final JobRepository jobRepository;
     private final JobAssignmentRepository jobAssignmentRepository;
     private final CompanyAccess companyAccess;
+    private final CompanyClient companyClient;
 
     JobAccess(JobRepository jobRepository,
               JobAssignmentRepository jobAssignmentRepository,
-              CompanyAccess companyAccess) {
+              CompanyAccess companyAccess,
+              CompanyClient companyClient) {
         this.jobRepository = jobRepository;
         this.jobAssignmentRepository = jobAssignmentRepository;
         this.companyAccess = companyAccess;
+        this.companyClient = companyClient;
     }
 
     public Job findVisibleJob(Long userId, Long jobId) {
@@ -45,7 +50,10 @@ public class JobAccess {
     }
 
     public boolean canWorkOn(Long userId, Job job) {
-        return jobAssignmentRepository.existsByJobIdAndWorkerId(job.getId(), userId) || canManage(userId, job);
+        return companyClient.findRole(job.getCompanyId(), userId)
+                .filter(role -> role != CompanyRole.WORKER
+                        || jobAssignmentRepository.existsByJobIdAndWorkerId(job.getId(), userId))
+                .isPresent();
     }
 
     private Job findJob(Long jobId) {

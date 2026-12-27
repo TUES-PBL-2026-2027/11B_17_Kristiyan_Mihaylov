@@ -13,18 +13,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class JobAssignmentServiceImplementation implements JobAssignmentService {
     private final JobAssignmentRepository jobAssignmentRepository;
     private final JobAccess jobAccess;
+    private final CompanyAccess companyAccess;
     private final List<AssignmentRule> assignmentRules;
 
     JobAssignmentServiceImplementation(JobAssignmentRepository jobAssignmentRepository,
                                        JobAccess jobAccess,
+                                       CompanyAccess companyAccess,
                                        List<AssignmentRule> assignmentRules) {
         this.jobAssignmentRepository = jobAssignmentRepository;
         this.jobAccess = jobAccess;
+        this.companyAccess = companyAccess;
         this.assignmentRules = assignmentRules;
     }
 
@@ -68,9 +72,14 @@ public class JobAssignmentServiceImplementation implements JobAssignmentService 
     @Override
     @Transactional(readOnly = true)
     public List<JobResponse> getMyJobs(Long workerId) {
-        return jobAssignmentRepository.findAllByWorkerId(workerId)
+        List<Job> jobs = jobAssignmentRepository.findAllByWorkerId(workerId)
                 .stream()
                 .map(JobAssignment::getJob)
+                .toList();
+        Set<Long> companies = companyAccess.findCompaniesOfMember(workerId, jobs.stream().map(Job::getCompanyId));
+
+        return jobs.stream()
+                .filter(job -> companies.contains(job.getCompanyId()))
                 .map(JobResponse::from)
                 .toList();
     }

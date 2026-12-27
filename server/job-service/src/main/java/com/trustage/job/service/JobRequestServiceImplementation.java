@@ -119,8 +119,12 @@ public class JobRequestServiceImplementation implements JobRequestService {
     @Override
     @Transactional(readOnly = true)
     public List<JobRequestResponse> getMyInspections(Long workerId) {
-        return jobRequestRepository.findAllByWorkerIdOrderByInspectionAtDesc(workerId)
-                .stream()
+        List<JobRequest> inspections = jobRequestRepository.findAllByWorkerIdOrderByInspectionAtDesc(workerId);
+        Set<Long> companies = companyAccess.findCompaniesOfMember(
+                workerId, inspections.stream().map(JobRequest::getCompanyId));
+
+        return inspections.stream()
+                .filter(inspection -> companies.contains(inspection.getCompanyId()))
                 .map(JobRequestResponse::from)
                 .toList();
     }
@@ -131,7 +135,7 @@ public class JobRequestServiceImplementation implements JobRequestService {
         JobRequest jobRequest = findJobRequest(jobRequestId);
 
         boolean canView = jobRequest.getClientId().equals(userId)
-                || jobRequest.getWorkerId().equals(userId)
+                || isInspectionWorker(userId, jobRequest)
                 || companyAccess.canManage(userId, jobRequest.getCompanyId());
 
         if (!canView) {
@@ -159,6 +163,11 @@ public class JobRequestServiceImplementation implements JobRequestService {
         JobRequest jobRequest = findJobRequest(jobRequestId);
         companyAccess.requireCanManage(userId, jobRequest.getCompanyId());
         close(jobRequest, JobRequestStatus.DECLINED);
+    }
+
+    private boolean isInspectionWorker(Long userId, JobRequest jobRequest) {
+        return jobRequest.getWorkerId().equals(userId)
+                && companyAccess.isMember(userId, jobRequest.getCompanyId());
     }
 
     private void close(JobRequest jobRequest, JobRequestStatus status) {

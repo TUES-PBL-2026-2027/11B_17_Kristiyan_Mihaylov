@@ -209,6 +209,41 @@ class JobIntegrationTests {
     }
 
     @Test
+    void removedWorkerLosesAccessAndGetsItBackWhenReturned() throws Exception {
+        long jobId = createJob();
+        long requestId = jobRequestRepository.findAll().getFirst().getId();
+        String job = JOBS + "/" + jobId;
+        postUpdate(WORKER, job + "/updates", "Старият сифон е махнат").andExpect(status().isCreated());
+
+        when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.empty());
+        for (String url : List.of(job, job + "/updates", job + "/workers", REQUESTS + "/" + requestId)) {
+            as(WORKER, get(url)).andExpect(status().isNotFound());
+        }
+        postUpdate(WORKER, job + "/updates", "Още съм тук").andExpect(status().isNotFound());
+        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isNotFound());
+        as(WORKER, get(JOBS + "/assigned")).andExpect(jsonPath("$.length()").value(0));
+        as(WORKER, get(REQUESTS + "/inspections")).andExpect(jsonPath("$.length()").value(0));
+        as(CLIENT, get(job + "/updates")).andExpect(jsonPath("$.length()").value(1));
+
+        when(companyClient.findRole(COMPANY, WORKER)).thenReturn(Optional.of(CompanyRole.WORKER));
+        as(WORKER, get(job)).andExpect(status().isOk());
+        as(WORKER, get(JOBS + "/assigned")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void workerRemovedBeforeAcceptanceIsNotAssigned() throws Exception {
+        long requestId = id(createRequest(INSPECTION));
+        completeInspection(requestId);
+        long offerId = id(createOffer(MANAGER, requestId));
+        when(companyClient.findWorkers(COMPANY)).thenReturn(Optional.of(
+                new CompanyWorkers(COMPANY, "Ремонти", "София", ServiceType.PLUMBING, List.of())));
+
+        long jobId = id(as(CLIENT, post(OFFERS + "/" + offerId + "/accept")).andExpect(status().isCreated()));
+
+        as(MANAGER, get(JOBS + "/" + jobId + "/workers")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void companyPostsUpdatesAndClientReadsThem() throws Exception {
         long jobId = createJob();
         String updates = JOBS + "/" + jobId + "/updates";
