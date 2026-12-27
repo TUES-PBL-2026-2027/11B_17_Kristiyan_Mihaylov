@@ -198,6 +198,33 @@ class JobIntegrationTests {
     }
 
     @Test
+    void companyPostsUpdatesAndClientReadsThem() throws Exception {
+        long jobId = createJob();
+        String updates = JOBS + "/" + jobId + "/updates";
+
+        postUpdate(WORKER, updates, "Старият сифон е махнат").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.jobId").value(jobId))
+                .andExpect(jsonPath("$.authorId").value(WORKER))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+        as(CLIENT, get(updates)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].comment").value("Старият сифон е махнат"));
+
+        postUpdate(CLIENT, updates, "Кога ще е готово?").andExpect(status().isForbidden());
+        postUpdate(STRANGER, updates, "Здравей").andExpect(status().isNotFound());
+        as(STRANGER, get(updates)).andExpect(status().isNotFound());
+        mockMvc.perform(get(updates)).andExpect(status().isUnauthorized());
+
+        for (String comment : List.of("", "   ", "а".repeat(1001))) {
+            postUpdate(WORKER, updates, comment).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.comment").exists());
+        }
+
+        changeStatus(MANAGER, jobId, "CANCELLED").andExpect(status().isOk());
+        postUpdate(WORKER, updates, "Още нещо").andExpect(status().isConflict());
+    }
+
+    @Test
     void rejectsInvalidData() throws Exception {
         search(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest());
         createRequest(Instant.now().minus(Duration.ofDays(1))).andExpect(status().isBadRequest())
@@ -260,6 +287,10 @@ class JobIntegrationTests {
 
     private ResultActions assign(long userId, long jobId, long workerId) throws Exception {
         return as(userId, body(post(JOBS + "/" + jobId + "/workers"), "{\"workerId\":%d}".formatted(workerId)));
+    }
+
+    private ResultActions postUpdate(long userId, String url, String comment) throws Exception {
+        return as(userId, body(post(url), "{\"comment\":\"%s\"}".formatted(comment)));
     }
 
     private ResultActions changeStatus(long userId, long jobId, String status) throws Exception {
