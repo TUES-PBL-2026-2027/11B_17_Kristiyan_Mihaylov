@@ -1,0 +1,126 @@
+export type ServiceType =
+  | 'CAR_SERVICE'
+  | 'PLUMBING'
+  | 'ELECTRICAL'
+  | 'RENOVATION'
+  | 'PAINTING'
+  | 'CARPENTRY'
+  | 'ROOFING'
+  | 'HVAC'
+  | 'CLEANING'
+  | 'OTHER';
+export type PlatformRole = 'USER' | 'ADMIN';
+export type CompanyRole = 'OWNER' | 'MANAGER' | 'WORKER';
+export type CompanyStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export type JobRequestStatus = 'OPEN' | 'ACCEPTED' | 'CANCELLED' | 'DECLINED';
+export type OfferStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export type JobStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+export type User = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  email: string;
+  role: PlatformRole;
+};
+
+export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
+
+export type Company = {
+  id: number;
+  companyName: string;
+  EIK: string;
+  serviceType: ServiceType;
+  description: string | null;
+  phoneNumber: string;
+  city: string;
+  status: CompanyStatus;
+  rejectionReason: string | null;
+};
+
+export type CompanyMember = {
+  id: number;
+  companyId: number;
+  userId: number;
+  role: CompanyRole;
+  displayName: string | null;
+};
+
+export type Worker = { userId: number; displayName: string };
+
+export type CompanyWorkers = {
+  companyId: number;
+  companyName: string;
+  city: string;
+  serviceType: ServiceType;
+  workers: Worker[];
+};
+
+export type AvailableCompany = {
+  companyId: number;
+  companyName: string;
+  city: string;
+  availableWorkers: Worker[];
+};
+
+export type JobRequest = {
+  id: number;
+  clientId: number;
+  clientName: string;
+  clientPhone: string;
+  companyId: number;
+  workerId: number;
+  inspectionAt: string;
+  title: string;
+  description: string;
+  serviceType: ServiceType;
+  city: string;
+  address: string;
+  status: JobRequestStatus;
+  desiredDeadline: string;
+  createdAt: string;
+};
+
+export type Offer = {
+  id: number;
+  jobRequestId: number;
+  companyId: number;
+  price: number;
+  description: string;
+  deadline: string;
+  status: OfferStatus;
+};
+
+export type Job = {
+  id: number;
+  jobRequestId: number;
+  offerId: number;
+  clientId: number;
+  clientName: string;
+  clientPhone: string;
+  companyId: number;
+  title: string;
+  city: string;
+  address: string;
+  price: number;
+  deadline: string;
+  status: JobStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+};
+
+export type JobAssignment = { id: number; jobId: number; workerId: number };
+
+export type Review = {
+  id: number;
+  jobId: number;
+  companyId: number;
+  clientId: number;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+};
+
+export type CompanyRating = { companyId: number; averageRating: number | null; reviewCount: number };

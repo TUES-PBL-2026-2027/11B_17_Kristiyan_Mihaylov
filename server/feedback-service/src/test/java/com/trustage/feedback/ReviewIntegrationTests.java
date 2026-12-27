@@ -61,6 +61,7 @@ class ReviewIntegrationTests {
     void clientReviewsCompanyOfCompletedJob() throws Exception {
         create(CLIENT, JOB, 5).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.jobId").value(JOB))
                 .andExpect(jsonPath("$.companyId").value(COMPANY))
                 .andExpect(jsonPath("$.clientId").value(CLIENT))
                 .andExpect(jsonPath("$.rating").value(5))
