@@ -5,6 +5,7 @@ import com.trustage.feedback.entity.Review;
 import java.time.Instant;
 
 public record ReviewResponse(Long id,
+                             Long jobId,
                              Long companyId,
                              Long clientId,
                              Integer rating,
@@ -14,6 +15,7 @@ public record ReviewResponse(Long id,
     public static ReviewResponse from(Review review) {
         return new ReviewResponse(
                 review.getId(),
+                review.getJobId(),
                 review.getCompanyId(),
                 review.getClientId(),
                 review.getRating(),

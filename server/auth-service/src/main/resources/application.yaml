@@ -24,6 +24,10 @@ app:
   password-reset:
     token-ttl: 30m
     url: ${PASSWORD_RESET_URL:trustage://reset-password}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    phone-number: ${ADMIN_PHONE:0000000000}
   jwt:
     issuer: trustage-auth
     private-key: ${JWT_PRIVATE_KEY:file:keys/private.pem}
