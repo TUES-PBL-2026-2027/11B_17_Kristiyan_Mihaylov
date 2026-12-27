@@ -6,6 +6,7 @@ import com.trustage.job.dto.request.CreateOfferRequest;
 import com.trustage.job.dto.response.JobResponse;
 import com.trustage.job.dto.response.OfferResponse;
 import com.trustage.job.entity.Job;
+import com.trustage.job.entity.JobAssignment;
 import com.trustage.job.entity.JobRequest;
 import com.trustage.job.entity.Offer;
 import com.trustage.job.entity.enums.JobRequestStatus;
@@ -16,6 +17,7 @@ import com.trustage.job.exception.JobRequestNotOpenException;
 import com.trustage.job.exception.OfferAlreadyExistsException;
 import com.trustage.job.exception.OfferNotFoundException;
 import com.trustage.job.exception.OfferNotPendingException;
+import com.trustage.job.repository.JobAssignmentRepository;
 import com.trustage.job.repository.JobRepository;
 import com.trustage.job.repository.JobRequestRepository;
 import com.trustage.job.repository.OfferRepository;
@@ -33,17 +35,20 @@ public class OfferServiceImplementation implements OfferService {
     private final JobRepository jobRepository;
     private final CompanyClient companyClient;
     private final CompanyAccess companyAccess;
+    private final JobAssignmentRepository jobAssignmentRepository;
 
     OfferServiceImplementation(OfferRepository offerRepository,
                                JobRequestRepository jobRequestRepository,
                                JobRepository jobRepository,
                                CompanyClient companyClient,
-                               CompanyAccess companyAccess) {
+                               CompanyAccess companyAccess,
+                               JobAssignmentRepository jobAssignmentRepository) {
         this.offerRepository = offerRepository;
         this.jobRequestRepository = jobRequestRepository;
         this.jobRepository = jobRepository;
         this.companyClient = companyClient;
         this.companyAccess = companyAccess;
+        this.jobAssignmentRepository = jobAssignmentRepository;
     }
 
     @Override
@@ -120,12 +125,17 @@ public class OfferServiceImplementation implements OfferService {
 
         offer.setOfferStatus(OfferStatus.ACCEPTED);
         offer.getJobRequest().setJobRequestStatus(JobRequestStatus.ACCEPTED);
-
         Job job = new Job();
         job.setOffer(offer);
         job.setClientId(clientId);
         job.setCompanyId(offer.getCompanyId());
-        return JobResponse.from(jobRepository.save(job));
+        Job savedJob = jobRepository.save(job);
+        JobAssignment assignment = new JobAssignment();
+        assignment.setJob(savedJob);
+        assignment.setWorkerId(offer.getJobRequest().getWorkerId());
+        assignment.setAssignedBy(offer.getCreatedBy());
+        jobAssignmentRepository.save(assignment);
+        return JobResponse.from(savedJob);
     }
 
     private Offer findPendingOffer(Long clientId, Long offerId) {

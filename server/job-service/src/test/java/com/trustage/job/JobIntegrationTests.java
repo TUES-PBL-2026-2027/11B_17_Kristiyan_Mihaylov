@@ -109,8 +109,9 @@ class JobIntegrationTests {
         long jobId = id(as(CLIENT, post(OFFERS + "/" + offerId + "/accept")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SCHEDULED")));
 
-        assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
-        as(CLIENT, get(JOBS + "/" + jobId + "/workers")).andExpect(jsonPath("$[0].workerId").value(WORKER));
+        as(CLIENT, get(JOBS + "/" + jobId + "/workers"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].workerId").value(WORKER));
         as(WORKER, get(JOBS + "/assigned"))
                 .andExpect(jsonPath("$[0].id").value(jobId))
                 .andExpect(jsonPath("$[0].clientPhone").value("+359888123456"));
@@ -184,14 +185,16 @@ class JobIntegrationTests {
     }
 
     @Test
-    void managerRemovesWorkerFromJob() throws Exception {
+    void managerReplacesInspectionWorker() throws Exception {
         long jobId = createJob();
         assign(MANAGER, jobId, STRANGER).andExpect(status().isConflict());
-        assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
         assign(MANAGER, jobId, WORKER).andExpect(status().isConflict());
 
         as(MANAGER, delete(JOBS + "/" + jobId + "/workers/" + WORKER)).andExpect(status().isNoContent());
         as(MANAGER, delete(JOBS + "/" + jobId + "/workers/" + WORKER)).andExpect(status().isNotFound());
+        as(WORKER, get(JOBS + "/assigned")).andExpect(jsonPath("$.length()").value(0));
+
+        assign(MANAGER, jobId, WORKER).andExpect(status().isCreated());
     }
 
     @Test
