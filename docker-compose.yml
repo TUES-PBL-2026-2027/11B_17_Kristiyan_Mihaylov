@@ -43,6 +43,7 @@ services:
       DB_USERNAME: trustage
       DB_PASSWORD: trustage
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:3000/reset-password}
     depends_on:
       postgres:
         condition: service_healthy
@@ -131,6 +132,23 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
+
+  client:
+    <<: *service
+    build:
+      context: ./client
+    image: trustage/client:latest
+    ports:
+      - "3000:80"
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    depends_on:
+      gateway:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
 
 volumes:
   postgres-data:
