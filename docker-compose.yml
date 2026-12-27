@@ -1,3 +1,13 @@
+x-service: &service
+  restart: unless-stopped
+  mem_limit: 640m
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 30
+  start_period: 10s
+
 services:
   postgres:
     image: postgres:18
@@ -10,11 +20,117 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U trustage -d auth_db"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  auth-service:
+    <<: *service
+    build:
+      context: ./server
+      dockerfile: auth-service/Dockerfile
+    image: trustage/auth-service:latest
+    env_file:
+      - path: ./server/.env
+        required: false
+    volumes:
+      - ./server/auth-service/keys:/app/keys:ro
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/auth_db
+      DB_USERNAME: trustage
+      DB_PASSWORD: trustage
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
+
+  company-service:
+    <<: *service
+    build:
+      context: ./server
+      dockerfile: company-service/Dockerfile
+    image: trustage/company-service:latest
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/company_db
+      DB_USERNAME: trustage
+      DB_PASSWORD: trustage
+      AUTH_SERVICE_URL: http://auth-service:8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
+
+  job-service:
+    <<: *service
+    build:
+      context: ./server
+      dockerfile: job-service/Dockerfile
+    image: trustage/job-service:latest
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/job_db
+      DB_USERNAME: trustage
+      DB_PASSWORD: trustage
+      AUTH_SERVICE_URL: http://auth-service:8081
+      COMPANY_SERVICE_URL: http://company-service:8082
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
+
+  feedback-service:
+    <<: *service
+    build:
+      context: ./server
+      dockerfile: feedback-service/Dockerfile
+    image: trustage/feedback-service:latest
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/feedback_db
+      DB_USERNAME: trustage
+      DB_PASSWORD: trustage
+      AUTH_SERVICE_URL: http://auth-service:8081
+      JOB_SERVICE_URL: http://job-service:8083
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
+
+  gateway:
+    <<: *service
+    build:
+      context: ./server
+      dockerfile: gateway/Dockerfile
+    image: trustage/gateway:latest
+    ports:
+      - "8080:8080"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      COMPANY_SERVICE_URL: http://company-service:8082
+      JOB_SERVICE_URL: http://job-service:8083
+      FEEDBACK_SERVICE_URL: http://feedback-service:8084
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      company-service:
+        condition: service_healthy
+      job-service:
+        condition: service_healthy
+      feedback-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
 
 volumes:
   postgres-data:

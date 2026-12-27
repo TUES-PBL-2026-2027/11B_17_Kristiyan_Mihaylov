@@ -75,6 +75,21 @@ class GatewayIntegrationTests {
     }
 
     @Test
+    void allowsBrowserRequestsOnlyFromTheApp() {
+        preflight("http://localhost:8081").expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:8081");
+        preflight("http://evil.example").expectStatus().isForbidden();
+    }
+
+    private WebTestClient.ResponseSpec preflight(String origin) {
+        return client.options().uri("/api/v1/jobs/1/status")
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "authorization,content-type")
+                .exchange();
+    }
+
+    @Test
     void otherPathsNeedToken() {
         client.get().uri("/api/v1/unknown").exchange().expectStatus().isUnauthorized();
         getUnknown(token(SIGNING_KEY, ISSUER, 60)).expectStatus().isNotFound();
