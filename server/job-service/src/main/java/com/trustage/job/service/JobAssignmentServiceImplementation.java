@@ -20,23 +20,23 @@ public class JobAssignmentServiceImplementation implements JobAssignmentService 
     private final JobAssignmentRepository jobAssignmentRepository;
     private final JobAccess jobAccess;
     private final CompanyAccess companyAccess;
-    private final List<AssignmentRule> assignmentRules;
+    private final AssignmentRule assignmentChain;
 
     JobAssignmentServiceImplementation(JobAssignmentRepository jobAssignmentRepository,
                                        JobAccess jobAccess,
                                        CompanyAccess companyAccess,
-                                       List<AssignmentRule> assignmentRules) {
+                                       AssignmentRule assignmentChain) {
         this.jobAssignmentRepository = jobAssignmentRepository;
         this.jobAccess = jobAccess;
         this.companyAccess = companyAccess;
-        this.assignmentRules = assignmentRules;
+        this.assignmentChain = assignmentChain;
     }
 
     @Override
     @Transactional
     public JobAssignmentResponse assign(Long userId, Long jobId, AssignWorkerRequest request) {
         Job job = jobAccess.findManagedJob(userId, jobId);
-        assignmentRules.forEach(rule -> rule.check(job, request.workerId()));
+        assignmentChain.handle(job, request.workerId());
 
         JobAssignment assignment = new JobAssignment();
         assignment.setJob(job);
