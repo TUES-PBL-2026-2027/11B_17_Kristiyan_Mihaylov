@@ -6,6 +6,7 @@ app:
     auth: ${AUTH_SERVICE_URL:http://localhost:8081}
     company: ${COMPANY_SERVICE_URL:http://localhost:8082}
     job: ${JOB_SERVICE_URL:http://localhost:8083}
+    feedback: ${FEEDBACK_SERVICE_URL:http://localhost:8084}
 
 spring:
   application:
@@ -39,6 +40,10 @@ spring:
               uri: ${app.services.job}
               predicates:
                 - Path=/api/v1/job-requests/**,/api/v1/offers/**,/api/v1/jobs/**
+            - id: feedback-service
+              uri: ${app.services.feedback}
+              predicates:
+                - Path=/api/v1/reviews/**
 
 management:
   endpoints:

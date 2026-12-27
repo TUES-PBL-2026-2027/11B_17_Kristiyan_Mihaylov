@@ -45,6 +45,7 @@ class GatewayIntegrationTests {
         registry.add("AUTH_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
         registry.add("COMPANY_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
         registry.add("JOB_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
+        registry.add("FEEDBACK_SERVICE_URL", () -> "http://127.0.0.1:" + AUTH_SERVICE.getAddress().getPort());
     }
 
     @BeforeEach
@@ -80,7 +81,8 @@ class GatewayIntegrationTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/companies", "/api/v1/job-requests", "/api/v1/offers", "/api/v1/jobs"})
+    @ValueSource(strings = {"/api/v1/companies", "/api/v1/job-requests", "/api/v1/offers", "/api/v1/jobs",
+            "/api/v1/reviews"})
     void routesServiceRequestsOnlyWithToken(String path) {
         String header = "Bearer " + token(SIGNING_KEY, ISSUER, 60);
 
