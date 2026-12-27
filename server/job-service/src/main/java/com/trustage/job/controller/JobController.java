@@ -3,7 +3,9 @@ package com.trustage.job.controller;
 import com.trustage.job.config.CurrentUserId;
 import com.trustage.job.dto.request.UpdateJobStatusRequest;
 import com.trustage.job.dto.response.JobResponse;
+import com.trustage.job.dto.response.UpdateStatsResponse;
 import com.trustage.job.service.JobService;
+import com.trustage.job.service.JobUpdateService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +22,11 @@ import java.util.List;
 @RequestMapping("/api/v1/jobs")
 public class JobController {
     private final JobService jobService;
+    private final JobUpdateService jobUpdateService;
 
-    JobController(JobService jobService) {
+    JobController(JobService jobService, JobUpdateService jobUpdateService) {
         this.jobService = jobService;
+        this.jobUpdateService = jobUpdateService;
     }
 
     @GetMapping("/my")
@@ -33,6 +37,11 @@ public class JobController {
     @GetMapping
     public ResponseEntity<List<JobResponse>> getByCompany(@CurrentUserId Long userId, @RequestParam Long companyId) {
         return ResponseEntity.ok(jobService.getByCompany(userId, companyId));
+    }
+
+    @GetMapping("/update-stats")
+    public ResponseEntity<UpdateStatsResponse> getUpdateStats(@RequestParam Long companyId) {
+        return ResponseEntity.ok(jobUpdateService.getStats(companyId));
     }
 
     @GetMapping("/{jobId}")

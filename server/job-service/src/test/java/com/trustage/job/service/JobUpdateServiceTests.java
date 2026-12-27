@@ -5,6 +5,7 @@ import com.trustage.job.client.CompanyClient;
 import com.trustage.job.client.CompanyRole;
 import com.trustage.job.dto.request.CreateJobUpdateRequest;
 import com.trustage.job.dto.response.JobUpdateResponse;
+import com.trustage.job.dto.response.UpdateStatsResponse;
 import com.trustage.job.entity.Job;
 import com.trustage.job.entity.JobAssignment;
 import com.trustage.job.entity.JobRequest;
@@ -41,6 +42,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +50,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -145,6 +148,55 @@ class JobUpdateServiceTests {
     }
 
     @Test
+    void updateBeforeTheStartIsNeverLate() {
+        assertThat(post(WORKER, "We start tomorrow").late()).isFalse();
+        assertThat(jobRepository.findById(jobId).orElseThrow().getNextUpdateDue()).isNull();
+    }
+
+    @Test
+    void updateAfterTheDeadlineIsLateAndMovesTheDeadline() {
+        startJob(Instant.now().minus(Duration.ofHours(1)));
+
+        assertThat(post(WORKER, "Sorry for the delay").late()).isTrue();
+        assertThat(jobRepository.findById(jobId).orElseThrow().getNextUpdateDue())
+                .isCloseTo(Instant.now().plus(Duration.ofDays(2)), within(1, ChronoUnit.MINUTES));
+        assertThat(post(WORKER, "The new pipe is here").late()).isFalse();
+    }
+
+    @Test
+    void updateBeforeTheDeadlineIsOnTime() {
+        startJob(Instant.now().plus(Duration.ofHours(1)));
+
+        assertThat(post(WORKER, "The old pipe is removed").late()).isFalse();
+        assertThat(jobRepository.findById(jobId).orElseThrow().getNextUpdateDue())
+                .isCloseTo(Instant.now().plus(Duration.ofDays(2)), within(1, ChronoUnit.MINUTES));
+    }
+
+    @Test
+    void statsCountLateUpdatesAndMissedDeadlines() {
+        post(WORKER, "We start tomorrow");
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, null, 0));
+
+        startJob(Instant.now().minus(Duration.ofHours(1)));
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, 0, 1));
+
+        post(WORKER, "Sorry for the delay");
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, 0, 1));
+        post(WORKER, "The new pipe is here");
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, 50, 2));
+
+        Job job = jobRepository.findById(jobId).orElseThrow();
+        job.setJobStatus(JobStatus.COMPLETED);
+        job.setCompletedAt(job.getNextUpdateDue().minus(Duration.ofHours(1)));
+        jobRepository.save(job);
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, 50, 2));
+
+        job.setCompletedAt(job.getNextUpdateDue().plus(Duration.ofHours(1)));
+        jobRepository.save(job);
+        assertThat(stats()).isEqualTo(new UpdateStatsResponse(COMPANY, 33, 3));
+    }
+
+    @Test
     void photoIsFoundOnlyThroughItsOwnJob() throws IOException {
         Long photoId = post(WORKER, "The new pipe", List.of(photo(PNG))).photos().getFirst().id();
         Long otherJobId = saveJob(2);
@@ -191,6 +243,18 @@ class JobUpdateServiceTests {
         }
     }
 
+    private UpdateStatsResponse stats() {
+        return jobUpdateService.getStats(COMPANY);
+    }
+
+    private void startJob(Instant nextUpdateDue) {
+        Job job = jobRepository.findById(jobId).orElseThrow();
+        job.setJobStatus(JobStatus.IN_PROGRESS);
+        job.setStartedAt(Instant.now());
+        job.setNextUpdateDue(nextUpdateDue);
+        jobRepository.save(job);
+    }
+
     private void assignWorker() {
         JobAssignment assignment = new JobAssignment();
         assignment.setJob(jobRepository.findById(jobId).orElseThrow());
@@ -223,6 +287,7 @@ class JobUpdateServiceTests {
         offer.setPrice(new BigDecimal("120.50"));
         offer.setDescription("Will replace the pipe");
         offer.setDeadline(LocalDate.now().plusDays(3));
+        offer.setUpdateIntervalDays(2);
         offer.setOfferStatus(OfferStatus.ACCEPTED);
         offerRepository.save(offer);
 

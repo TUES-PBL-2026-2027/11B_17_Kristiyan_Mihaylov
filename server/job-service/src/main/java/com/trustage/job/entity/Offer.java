@@ -44,6 +44,9 @@ public class Offer {
     @Enumerated(EnumType.STRING)
     private OfferStatus offerStatus = OfferStatus.PENDING;
 
+    @Column(name = "update_interval_days", nullable = false)
+    private Integer updateIntervalDays;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @CreationTimestamp
     private Instant createdAt;

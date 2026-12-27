@@ -10,6 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -68,7 +69,9 @@ public class JobServiceImplementation implements JobService {
         job.setJobStatus(next);
 
         if (next == JobStatus.IN_PROGRESS) {
-            job.setStartedAt(Instant.now());
+            Instant now = Instant.now();
+            job.setStartedAt(now);
+            job.setNextUpdateDue(now.plus(Duration.ofDays(job.getOffer().getUpdateIntervalDays())));
         }
 
         if (next == JobStatus.COMPLETED) {

@@ -185,6 +185,7 @@ class JobServiceTests {
         offer.setPrice(new BigDecimal("120.50"));
         offer.setDescription("Will replace the pipe");
         offer.setDeadline(LocalDate.now().plusDays(3));
+        offer.setUpdateIntervalDays(2);
         offer.setOfferStatus(OfferStatus.ACCEPTED);
         offerRepository.save(offer);
 

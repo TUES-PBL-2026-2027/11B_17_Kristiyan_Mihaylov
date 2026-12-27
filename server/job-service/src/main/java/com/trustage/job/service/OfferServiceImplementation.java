@@ -79,6 +79,7 @@ public class OfferServiceImplementation implements OfferService {
         offer.setPrice(request.price());
         offer.setDescription(request.description());
         offer.setDeadline(request.deadline());
+        offer.setUpdateIntervalDays(request.updateIntervalDays());
         return OfferResponse.from(offerRepository.save(offer));
     }
 

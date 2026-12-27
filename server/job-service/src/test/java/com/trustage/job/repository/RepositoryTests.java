@@ -140,6 +140,7 @@ class RepositoryTests {
         offer.setPrice(new BigDecimal("1200.50"));
         offer.setDescription("Всичко включено");
         offer.setDeadline(LocalDate.now().plusDays(20));
+        offer.setUpdateIntervalDays(2);
         offer.setOfferStatus(status);
         return offerRepository.saveAndFlush(offer);
     }

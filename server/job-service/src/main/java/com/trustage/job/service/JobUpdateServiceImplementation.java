@@ -2,12 +2,15 @@ package com.trustage.job.service;
 
 import com.trustage.job.dto.request.CreateJobUpdateRequest;
 import com.trustage.job.dto.response.JobUpdateResponse;
+import com.trustage.job.dto.response.UpdateStatsResponse;
 import com.trustage.job.entity.Job;
 import com.trustage.job.entity.JobUpdate;
 import com.trustage.job.entity.JobUpdatePhoto;
+import com.trustage.job.entity.enums.JobStatus;
 import com.trustage.job.exception.InvalidPhotoException;
 import com.trustage.job.exception.JobNotActiveException;
 import com.trustage.job.exception.PhotoNotFoundException;
+import com.trustage.job.repository.JobRepository;
 import com.trustage.job.repository.JobUpdatePhotoRepository;
 import com.trustage.job.repository.JobUpdateRepository;
 import com.trustage.job.storage.PhotoFile;
@@ -21,6 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -31,15 +36,18 @@ public class JobUpdateServiceImplementation implements JobUpdateService {
     private final JobAccess jobAccess;
     private final PhotoStorage photoStorage;
     private final JobUpdatePhotoRepository jobUpdatePhotoRepository;
+    private final JobRepository jobRepository;
 
     public JobUpdateServiceImplementation(JobUpdateRepository jobUpdateRepository,
                                           JobAccess jobAccess,
                                           PhotoStorage photoStorage,
-                                          JobUpdatePhotoRepository jobUpdatePhotoRepository) {
+                                          JobUpdatePhotoRepository jobUpdatePhotoRepository,
+                                          JobRepository jobRepository) {
         this.jobUpdateRepository = jobUpdateRepository;
         this.jobAccess = jobAccess;
         this.photoStorage = photoStorage;
         this.jobUpdatePhotoRepository = jobUpdatePhotoRepository;
+        this.jobRepository = jobRepository;
     }
 
     @Override
@@ -64,14 +72,25 @@ public class JobUpdateServiceImplementation implements JobUpdateService {
         update.setComment(request.comment());
         update.setAuthorId(userId);
 
+        Instant now = Instant.now();
+        Instant due = job.getNextUpdateDue();
+        update.setLate(due != null && now.isAfter(due));
+
+        if (job.getJobStatus() == JobStatus.IN_PROGRESS) {
+            job.setNextUpdateDue(now.plus(Duration.ofDays(job.getOffer().getUpdateIntervalDays())));
+        }
+
         try {
             photos.forEach(photo -> addPhoto(update, photo));
             JobUpdate saved = this.jobUpdateRepository.saveAndFlush(update);
             return JobUpdateResponse.from(saved);
-        } catch (RuntimeException e) {
+        }
+
+        catch (RuntimeException e) {
             update.getPhotos().forEach(photo -> this.photoStorage.delete(photo.getFileName()));
             throw e;
         }
+
     }
 
     @Override
@@ -92,6 +111,15 @@ public class JobUpdateServiceImplementation implements JobUpdateService {
                 .orElseThrow(() -> new PhotoNotFoundException(photoId));
         Resource content = this.photoStorage.load(photo.getFileName());
         return new PhotoFile(content, photo.getContentType());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UpdateStatsResponse getStats(Long companyId) {
+        long onTime = this.jobUpdateRepository.countAfterStart(companyId, false);
+        long late = this.jobUpdateRepository.countAfterStart(companyId, true);
+        long missed = this.jobRepository.countMissedUpdates(companyId, Instant.now());
+        return UpdateStatsResponse.of(companyId, onTime, late + missed);
     }
 
     private void addPhoto(JobUpdate update, MultipartFile photo) {

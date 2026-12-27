@@ -34,6 +34,9 @@ public class JobUpdate {
     @OrderBy("id")
     private List<JobUpdatePhoto> photos = new ArrayList<>();
 
+    @Column(name = "late", nullable = false)
+    private boolean late;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @CreationTimestamp
     private Instant createdAt;

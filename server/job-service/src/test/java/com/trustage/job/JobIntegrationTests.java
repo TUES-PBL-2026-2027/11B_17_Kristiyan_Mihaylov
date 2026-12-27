@@ -108,7 +108,8 @@ class JobIntegrationTests {
         completeInspection(requestId);
         long offerId = id(createOffer(MANAGER, requestId).andExpect(status().isCreated()));
         as(CLIENT, get(REQUESTS + "/" + requestId + "/offers"))
-                .andExpect(jsonPath("$[0].price").value(120.5));
+                .andExpect(jsonPath("$[0].price").value(120.5))
+                .andExpect(jsonPath("$[0].updateIntervalDays").value(2));
 
         long jobId = id(as(CLIENT, post(OFFERS + "/" + offerId + "/accept")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SCHEDULED")));
@@ -120,8 +121,14 @@ class JobIntegrationTests {
                 .andExpect(jsonPath("$[0].id").value(jobId))
                 .andExpect(jsonPath("$[0].clientPhone").value("+359888123456"));
 
-        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk());
+        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk())
+                .andExpect(jsonPath("$.nextUpdateDue").isNotEmpty());
+        postUpdate(WORKER, JOBS + "/" + jobId + "/updates", "Готово").andExpect(jsonPath("$.late").value(false));
         changeStatus(WORKER, jobId, "COMPLETED").andExpect(status().isOk());
+        as(STRANGER, get(JOBS + "/update-stats").param("companyId", "7")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.onTimePercent").value(100))
+                .andExpect(jsonPath("$.total").value(1));
+        mockMvc.perform(get(JOBS + "/update-stats").param("companyId", "7")).andExpect(status().isUnauthorized());
         as(CLIENT, get(JOBS + "/" + jobId))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.completedAt").isNotEmpty());
@@ -264,9 +271,10 @@ class JobIntegrationTests {
 
         long requestId = id(createRequest(INSPECTION));
         as(MANAGER, body(post(REQUESTS + "/" + requestId + "/offers"), """
-                {"price":-5,"description":"","deadline":"%s"}
+                {"price":-5,"description":"","deadline":"%s","updateIntervalDays":15}
                 """.formatted(LocalDate.now().plusDays(3)))).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.price").exists());
+                .andExpect(jsonPath("$.errors.price").exists())
+                .andExpect(jsonPath("$.errors.updateIntervalDays").exists());
         long jobId = createJobFrom(requestId);
         changeStatus(MANAGER, jobId, "UNKNOWN").andExpect(status().isBadRequest());
     }
@@ -311,7 +319,7 @@ class JobIntegrationTests {
 
     private ResultActions createOffer(long userId, long requestId) throws Exception {
         return as(userId, body(post(REQUESTS + "/" + requestId + "/offers"), """
-                {"price":120.50,"description":"Смяна на сифон","deadline":"%s"}
+                {"price":120.50,"description":"Смяна на сифон","deadline":"%s","updateIntervalDays":2}
                 """.formatted(LocalDate.now().plusDays(3))));
     }
 

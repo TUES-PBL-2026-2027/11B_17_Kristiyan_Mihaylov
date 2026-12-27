@@ -10,6 +10,7 @@ public record JobUpdateResponse(Long id,
                                 Long authorId,
                                 String comment,
                                 List<JobUpdatePhotoResponse> photos,
+                                boolean late,
                                 Instant createdAt) {
 
     public static JobUpdateResponse from(JobUpdate update) {
@@ -22,6 +23,7 @@ public record JobUpdateResponse(Long id,
                         .stream()
                         .map(JobUpdatePhotoResponse::from)
                         .toList(),
+                update.isLate(),
                 update.getCreatedAt()
         );
     }

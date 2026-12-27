@@ -13,6 +13,7 @@ public record OfferResponse(Long id,
                             BigDecimal price,
                             String description,
                             LocalDate deadline,
+                            Integer updateIntervalDays,
                             OfferStatus status,
                             Instant createdAt) {
 
@@ -24,6 +25,7 @@ public record OfferResponse(Long id,
                 offer.getPrice(),
                 offer.getDescription(),
                 offer.getDeadline(),
+                offer.getUpdateIntervalDays(),
                 offer.getOfferStatus(),
                 offer.getCreatedAt()
         );

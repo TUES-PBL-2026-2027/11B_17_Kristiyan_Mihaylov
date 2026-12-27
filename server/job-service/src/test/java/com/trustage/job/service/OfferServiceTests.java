@@ -234,7 +234,7 @@ class OfferServiceTests {
 
     private OfferResponse create(Long userId) {
         return offerService.create(userId, jobRequestId, new CreateOfferRequest(
-                new BigDecimal("120.50"), "Will replace the pipe", LocalDate.now().plusDays(3)));
+                new BigDecimal("120.50"), "Will replace the pipe", LocalDate.now().plusDays(3), 2));
     }
 
     private OfferResponse stored(OfferResponse offer) {
