@@ -14,6 +14,8 @@ import com.trustage.job.entity.enums.ServiceType;
 import com.trustage.job.event.JobEvent;
 import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.CompanyServiceUnavailableException;
+import com.trustage.job.notification.NotificationEvent;
+import com.trustage.job.notification.NotificationType;
 import com.trustage.job.repository.JobRepository;
 import com.trustage.job.repository.JobRequestRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,8 +40,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -157,6 +161,24 @@ class JobIntegrationTests {
             assertThat(event.companyId()).isEqualTo(COMPANY);
             assertThat(event.userIds()).containsExactlyInAnyOrder(CLIENT, WORKER);
         });
+    }
+
+    @Test
+    void onlyThePeopleConcernedAreNotified(ApplicationEvents events) throws Exception {
+        long jobId = createJob();
+        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk());
+        postUpdate(WORKER, JOBS + "/" + jobId + "/updates", "Готово").andExpect(status().isCreated());
+        changeStatus(WORKER, jobId, "COMPLETED").andExpect(status().isOk());
+
+        assertThat(events.stream(NotificationEvent.class))
+                .extracting(NotificationEvent::type, NotificationEvent::recipientIds)
+                .containsExactly(
+                        tuple(NotificationType.INSPECTION_BOOKED, Set.of(WORKER)),
+                        tuple(NotificationType.OFFER_RECEIVED, Set.of(CLIENT)),
+                        tuple(NotificationType.OFFER_ACCEPTED, Set.of(MANAGER, WORKER)),
+                        tuple(NotificationType.JOB_STARTED, Set.of(CLIENT)),
+                        tuple(NotificationType.UPDATE_POSTED, Set.of(CLIENT)),
+                        tuple(NotificationType.JOB_COMPLETED, Set.of(CLIENT)));
     }
 
     @Test

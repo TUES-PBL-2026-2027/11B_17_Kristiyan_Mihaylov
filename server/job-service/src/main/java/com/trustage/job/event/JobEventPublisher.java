@@ -3,6 +3,8 @@ package com.trustage.job.event;
 import com.trustage.job.entity.Job;
 import com.trustage.job.entity.JobAssignment;
 import com.trustage.job.entity.JobRequest;
+import com.trustage.job.notification.NotificationEvent;
+import com.trustage.job.notification.NotificationType;
 import com.trustage.job.repository.JobAssignmentRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -24,17 +26,52 @@ public class JobEventPublisher {
     public void publish(JobEventType type, JobRequest jobRequest) {
         Set<Long> userIds = Set.copyOf(List.of(jobRequest.getClientId(), jobRequest.getWorkerId()));
         eventPublisher.publishEvent(new JobEvent(type, jobRequest.getId(), null, jobRequest.getCompanyId(), userIds));
+
+        switch (type) {
+            case REQUEST_CREATED -> notify(NotificationType.INSPECTION_BOOKED, jobRequest, jobRequest.getWorkerId());
+            case OFFER_CREATED -> notify(NotificationType.OFFER_RECEIVED, jobRequest, jobRequest.getClientId());
+            default -> { }
+        }
     }
 
     public void publish(JobEventType type, Job job, Long... otherUserIds) {
-        Set<Long> userIds = new HashSet<>(List.of(otherUserIds));
-        userIds.add(job.getClientId());
-        jobAssignmentRepository.findAllByJobId(job.getId())
+        List<Long> workerIds = jobAssignmentRepository.findAllByJobId(job.getId())
                 .stream()
                 .map(JobAssignment::getWorkerId)
-                .forEach(userIds::add);
+                .toList();
+        Set<Long> userIds = new HashSet<>(List.of(otherUserIds));
+        userIds.add(job.getClientId());
+        userIds.addAll(workerIds);
 
         Long jobRequestId = job.getOffer().getJobRequest().getId();
         eventPublisher.publishEvent(new JobEvent(type, jobRequestId, job.getId(), job.getCompanyId(), userIds));
+
+        switch (type) {
+            case OFFER_ACCEPTED -> {
+                Set<Long> team = new HashSet<>(workerIds);
+                team.add(job.getOffer().getCreatedBy());
+                notify(NotificationType.OFFER_ACCEPTED, job, team);
+            }
+            case UPDATE_POSTED -> notify(NotificationType.UPDATE_POSTED, job, Set.of(job.getClientId()));
+            case JOB_STATUS_CHANGED -> notifyAboutStatus(job);
+            default -> { }
+        }
+    }
+
+    private void notifyAboutStatus(Job job) {
+        switch (job.getJobStatus()) {
+            case IN_PROGRESS -> notify(NotificationType.JOB_STARTED, job, Set.of(job.getClientId()));
+            case COMPLETED -> notify(NotificationType.JOB_COMPLETED, job, Set.of(job.getClientId()));
+            default -> { }
+        }
+    }
+
+    private void notify(NotificationType type, JobRequest jobRequest, Long recipientId) {
+        eventPublisher.publishEvent(new NotificationEvent(type, jobRequest.getId(), null, Set.of(recipientId)));
+    }
+
+    private void notify(NotificationType type, Job job, Set<Long> recipientIds) {
+        Long jobRequestId = job.getOffer().getJobRequest().getId();
+        eventPublisher.publishEvent(new NotificationEvent(type, jobRequestId, job.getId(), recipientIds));
     }
 }

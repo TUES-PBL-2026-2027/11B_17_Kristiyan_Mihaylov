@@ -105,11 +105,14 @@ services:
       DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
       COMPANY_SERVICE_URL: http://company-service:8082
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       PHOTOS_DIRECTORY: /app/photos
     volumes:
       - job-photos:/app/photos
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
