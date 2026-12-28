@@ -150,4 +150,16 @@ export type Review = {
   createdAt: string;
 };
 
+export type NotificationType =
+  'INSPECTION_BOOKED' | 'OFFER_RECEIVED' | 'OFFER_ACCEPTED' | 'UPDATE_POSTED' | 'JOB_STARTED' | 'JOB_COMPLETED';
+
+export type Notification = {
+  id: number;
+  type: NotificationType;
+  jobRequestId: number;
+  jobId: number | null;
+  read: boolean;
+  createdAt: string;
+};
+
 export type CompanyRating = { companyId: number; averageRating: number | null; reviewCount: number };

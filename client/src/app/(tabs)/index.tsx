@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { RepairScene } from '@/components/art';
 import { CompanyCard, OrderCard, ServiceTile } from '@/components/domain';
 import { MyInvitations } from '@/components/invitations';
-import { Brand, useMemberRoles } from '@/components/navigation';
+import { MobileTop, useMemberRoles } from '@/components/navigation';
 import { Button, Card, Field, Grid, Hero, Loading, LoadError, Screen, Section, Text, TextLink } from '@/components/ui';
 import { services, type IconName } from '@/labels';
 import { useCompanies, useOrders } from '@/queries';
@@ -44,7 +44,7 @@ export default function Home() {
               <RepairScene width={wide ? 460 : 320} />
             </View>
           }
-          brand={<Brand inverted />}
+          brand={<MobileTop />}
         />
       }
     >

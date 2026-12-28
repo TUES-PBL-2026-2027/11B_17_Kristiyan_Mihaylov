@@ -80,6 +80,7 @@ function Navigation() {
         <Stack.Screen name="request/[id]" options={{ title: 'Заявка' }} />
         <Stack.Screen name="job/[id]" options={{ title: 'Обект' }} />
         <Stack.Screen name="review-companies" options={{ title: 'Фирми за одобрение' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Известия' }} />
         <Stack.Screen name="admins" options={{ title: 'Администратори' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>

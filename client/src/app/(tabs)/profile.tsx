@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MyInvitations } from '@/components/invitations';
+import { MobileTop } from '@/components/navigation';
 import {
   Avatar,
   Badge,
@@ -34,7 +35,9 @@ export default function Profile() {
   return (
     <Screen
       onRefresh={memberships.refetch}
-      hero={<Hero title={name} subtitle={user.role === 'ADMIN' ? 'Администратор' : 'Твоят профил'} />}
+      hero={
+        <Hero brand={<MobileTop />} title={name} subtitle={user.role === 'ADMIN' ? 'Администратор' : 'Твоят профил'} />
+      }
     >
       <Columns
         asideFirst

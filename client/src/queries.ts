@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } f
 import { ApiError } from '@/api/errors';
 import { companyService } from '@/api/company-service';
 import { feedbackService } from '@/api/feedback-service';
+import { notificationService } from '@/api/notification-service';
 import { jobService } from '@/api/job-service';
 import type { Company, CompanyRole, Job, JobRequest, ServiceType } from '@/api/types';
 import { useSession } from '@/session';
@@ -113,6 +114,15 @@ export const usePhoto = (jobId: number, photoId: number) =>
 
 export const useUpdateStats = (companyId: number) =>
   useQuery({ queryKey: ['update-stats', companyId], queryFn: () => jobService.updateStats(companyId) });
+
+export const notificationsKey = ['notifications'];
+export const unreadCountKey = [...notificationsKey, 'unread-count'];
+
+export const useNotifications = () =>
+  useQuery({ queryKey: [...notificationsKey, 'list'], queryFn: notificationService.mine });
+
+export const useUnreadCount = () =>
+  useQuery({ queryKey: unreadCountKey, queryFn: notificationService.unreadCount, refetchInterval: 30000 });
 
 export const useCompanies = (serviceType?: ServiceType) =>
   useQuery({

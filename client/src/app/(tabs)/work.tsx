@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { JobCard, RequestCard } from '@/components/domain';
+import { MobileTop } from '@/components/navigation';
 import { Empty, Grid, Hero, Loading, LoadError, Screen, Segments } from '@/components/ui';
 import { useAssignedJobs, useMyInspections } from '@/queries';
 
@@ -16,7 +17,11 @@ export default function Work() {
     <Screen
       onRefresh={() => Promise.all([inspections.refetch(), jobs.refetch()])}
       hero={
-        <Hero title="Моята работа" subtitle="Огледите, за които са те избрали, и обектите, на които си назначен." />
+        <Hero
+          brand={<MobileTop />}
+          title="Моята работа"
+          subtitle="Огледите, за които са те избрали, и обектите, на които си назначен."
+        />
       }
     >
       <Segments

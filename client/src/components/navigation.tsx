@@ -7,6 +7,7 @@ import { useMemberships } from '@/queries';
 import { useSession } from '@/session';
 import { colors, contentWidth, fonts, radius, useIsWide } from '@/theme';
 import { LogoMark } from './art';
+import { NotificationBell } from './notification-bell';
 import { Avatar, Text } from './ui';
 
 type NavItem = { href: Href; label: string; icon: IconName; activeIcon: IconName };
@@ -47,6 +48,15 @@ export function Brand({ inverted = false }: { inverted?: boolean }) {
   );
 }
 
+export function MobileTop() {
+  return (
+    <View style={styles.mobileTop}>
+      <Brand inverted />
+      <NotificationBell inverted />
+    </View>
+  );
+}
+
 export function TopBar() {
   const { user } = useSession();
   const pathname = usePathname();
@@ -79,6 +89,7 @@ export function TopBar() {
             );
           })}
         </View>
+        {user ? <NotificationBell /> : null}
         {user ? (
           <Pressable
             accessibilityRole="link"
@@ -158,6 +169,7 @@ export function StackHeader({ title }: { title: string }) {
       <Text variant="heading" numberOfLines={1} accessibilityRole="header" style={styles.mobileTitle}>
         {title}
       </Text>
+      <NotificationBell inverted />
     </View>
   );
 }
@@ -165,6 +177,7 @@ export function StackHeader({ title }: { title: string }) {
 const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandName: { fontFamily: fonts.heavy, fontSize: 21, lineHeight: 28, letterSpacing: -0.6, color: colors.deep },
+  mobileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topBar: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line, zIndex: 2 },
   topBarContent: {
     width: '100%',

@@ -5,6 +5,8 @@ import { clearTokens, refreshSession, setSessionExpiredHandler, storeTokens } fr
 import { connectLive } from '@/api/live';
 import type { User } from '@/api/types';
 
+const NOTIFICATION_DELAY_MS = 1500;
+
 type Status = 'loading' | 'offline' | 'signedOut' | 'signedIn';
 
 type Session = {
@@ -44,10 +46,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(start);
   }, [end, restore]);
 
-  useEffect(
-    () => (status === 'signedIn' ? connectLive(() => void queryClient.invalidateQueries()) : undefined),
-    [status, queryClient],
-  );
+  useEffect(() => {
+    if (status !== 'signedIn') {
+      return undefined;
+    }
+    let refresh: ReturnType<typeof setTimeout> | undefined;
+    const disconnect = connectLive(() => {
+      void queryClient.invalidateQueries();
+      clearTimeout(refresh);
+      refresh = setTimeout(
+        () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        NOTIFICATION_DELAY_MS,
+      );
+    });
+    return () => {
+      clearTimeout(refresh);
+      disconnect();
+    };
+  }, [status, queryClient]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {

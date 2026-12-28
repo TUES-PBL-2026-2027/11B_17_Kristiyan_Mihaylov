@@ -1,6 +1,13 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import type { CompanyRole, CompanyStatus, JobRequestStatus, JobStatus, ServiceType } from '@/api/types';
+import type {
+  CompanyRole,
+  CompanyStatus,
+  JobRequestStatus,
+  JobStatus,
+  NotificationType,
+  ServiceType,
+} from '@/api/types';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export type Tone = 'neutral' | 'primary' | 'progress' | 'danger';
@@ -33,6 +40,15 @@ export const companyStatusLabels: Record<CompanyStatus, { label: string; tone: T
   APPROVED: { label: 'Одобрена', tone: 'primary' },
   REJECTED: { label: 'Отказана', tone: 'danger' },
   SUSPENDED: { label: 'Спряна', tone: 'danger' },
+};
+
+export const notificationInfo: Record<NotificationType, { title: string; icon: IconName }> = {
+  INSPECTION_BOOKED: { title: 'Имаш нов оглед', icon: 'calendar' },
+  OFFER_RECEIVED: { title: 'Получи цена за ремонта', icon: 'pricetag' },
+  OFFER_ACCEPTED: { title: 'Клиентът прие цената', icon: 'checkmark-circle' },
+  UPDATE_POSTED: { title: 'Има нов ъпдейт от обекта', icon: 'images' },
+  JOB_STARTED: { title: 'Ремонтът започна', icon: 'hammer' },
+  JOB_COMPLETED: { title: 'Ремонтът е завършен', icon: 'star' },
 };
 
 export const jobStatusLabels: Record<JobStatus, { label: string; tone: Tone }> = {

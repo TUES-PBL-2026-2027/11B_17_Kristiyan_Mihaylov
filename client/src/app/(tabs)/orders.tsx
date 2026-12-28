@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { OrderCard } from '@/components/domain';
+import { MobileTop } from '@/components/navigation';
 import { Button, Empty, Grid, Hero, Loading, LoadError, Screen, Segments } from '@/components/ui';
 import { useOrders } from '@/queries';
 
@@ -14,7 +15,7 @@ export default function Orders() {
   return (
     <Screen
       onRefresh={refetch}
-      hero={<Hero title="Моите поръчки" subtitle="От огледа до оценката, стъпка по стъпка." />}
+      hero={<Hero brand={<MobileTop />} title="Моите поръчки" subtitle="От огледа до оценката, стъпка по стъпка." />}
     >
       {error ? (
         <LoadError error={error} onRetry={() => void refetch()} />

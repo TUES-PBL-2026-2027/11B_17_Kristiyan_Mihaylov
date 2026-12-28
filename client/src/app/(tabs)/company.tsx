@@ -5,6 +5,7 @@ import { companyService, type CompanyUpdate } from '@/api/company-service';
 import type { Company, CompanyRole } from '@/api/types';
 import { cleaned, CompanyFields } from '@/components/company-form';
 import { JobCard, OnTimeUpdates, Rating, RequestCard } from '@/components/domain';
+import { MobileTop } from '@/components/navigation';
 import {
   Avatar,
   Badge,
@@ -60,7 +61,11 @@ export default function CompanyTab() {
     <Screen
       onRefresh={() => queryClient.invalidateQueries()}
       hero={
-        <Hero title={company.companyName} subtitle={`${serviceLabel(company.serviceType)}, ${company.city}`}>
+        <Hero
+          brand={<MobileTop />}
+          title={company.companyName}
+          subtitle={`${serviceLabel(company.serviceType)}, ${company.city}`}
+        >
           {company.status === 'APPROVED' ? (
             <>
               <Rating companyId={company.id} onDark />

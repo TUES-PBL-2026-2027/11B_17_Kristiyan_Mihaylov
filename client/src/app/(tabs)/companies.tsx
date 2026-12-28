@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { CompanyCard } from '@/components/domain';
+import { MobileTop } from '@/components/navigation';
 import { Card, Chip, Empty, Field, Grid, Hero, Loading, LoadError, Screen, Text } from '@/components/ui';
 import { companyCount } from '@/format';
 import { serviceInfo, services } from '@/labels';
@@ -58,6 +59,7 @@ function Companies({ initial }: { initial: Filters }) {
       onRefresh={companies.refetch}
       hero={
         <Hero
+          brand={<MobileTop />}
           overlap
           title={serviceType ? `Фирми за: ${serviceInfo(serviceType).label}` : 'Всички фирми'}
           subtitle="Всяка фирма тук е прегледана и одобрена от администратор."
