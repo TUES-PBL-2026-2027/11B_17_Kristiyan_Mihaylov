@@ -78,6 +78,15 @@ class CompanyIntegrationTests {
     }
 
     @Test
+    void adminCannotCreateCompany() throws Exception {
+        asAdmin(body(post(URL), """
+                {"companyName":"Ремонти","EIK":"123456789","serviceType":"PLUMBING","phoneNumber":"0888123456","city":"София"}
+                """)).andExpect(status().isForbidden());
+
+        assertThat(companyRepository.count()).isZero();
+    }
+
+    @Test
     void creatorBecomesOwnerOfPendingCompany() throws Exception {
         create(OWNER, "Ремонти ЕООД", "123456789", "PLUMBING")
                 .andExpect(status().isCreated())

@@ -129,7 +129,7 @@ export default function Home() {
         </View>
       </Section>
 
-      {isManager || isWorker ? null : (
+      {isManager || isWorker || user?.role === 'ADMIN' ? null : (
         <LinearGradient
           colors={gradients.night}
           start={{ x: 0, y: 0 }}

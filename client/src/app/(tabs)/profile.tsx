@@ -59,34 +59,40 @@ export default function Profile() {
               </Section>
             ) : null}
             <MyInvitations />
-            <Section title="Моите фирми">
-              {memberships.isError ? (
-                <LoadError error={memberships.error} onRetry={() => void memberships.refetch()} />
-              ) : !memberships.data ? (
-                <Loading />
-              ) : (
-                memberships.data.map(({ company, role }) => (
-                  <Card key={company.id}>
-                    <View style={styles.row}>
-                      <Avatar name={company.companyName} size={52} square />
-                      <View style={styles.fill}>
-                        <Text variant="heading">{company.companyName}</Text>
-                        <Text variant="small">{roleLabels[role]}</Text>
+            {user.role === 'ADMIN' && !memberships.data?.length ? null : (
+              <Section title="Моите фирми">
+                {memberships.isError ? (
+                  <LoadError error={memberships.error} onRetry={() => void memberships.refetch()} />
+                ) : !memberships.data ? (
+                  <Loading />
+                ) : (
+                  memberships.data.map(({ company, role }) => (
+                    <Card key={company.id}>
+                      <View style={styles.row}>
+                        <Avatar name={company.companyName} size={52} square />
+                        <View style={styles.fill}>
+                          <Text variant="heading">{company.companyName}</Text>
+                          <Text variant="small">{roleLabels[role]}</Text>
+                        </View>
                       </View>
-                    </View>
-                    <Badge {...companyStatusLabels[company.status]} />
-                    {company.rejectionReason ? <Notice tone="danger">{company.rejectionReason}</Notice> : null}
-                  </Card>
-                ))
-              )}
-              <Text>Предлагаш ремонти или сервиз? Регистрирай фирмата си и покани майсторите си.</Text>
-              <Button
-                label="Регистрирай фирма"
-                kind="quiet"
-                icon="business"
-                onPress={() => router.push('/company/new')}
-              />
-            </Section>
+                      <Badge {...companyStatusLabels[company.status]} />
+                      {company.rejectionReason ? <Notice tone="danger">{company.rejectionReason}</Notice> : null}
+                    </Card>
+                  ))
+                )}
+                {user.role === 'ADMIN' ? null : (
+                  <>
+                    <Text>Предлагаш ремонти или сервиз? Регистрирай фирмата си и покани майсторите си.</Text>
+                    <Button
+                      label="Регистрирай фирма"
+                      kind="quiet"
+                      icon="business"
+                      onPress={() => router.push('/company/new')}
+                    />
+                  </>
+                )}
+              </Section>
+            )}
           </>
         }
         aside={
