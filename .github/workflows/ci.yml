@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   SERVICES: auth-service company-service job-service feedback-service notification-service gateway client
 
@@ -116,6 +112,9 @@ jobs:
   deploy:
     name: Deploy to kind
     needs: build-and-push
+    concurrency:
+      group: deploy-kind
+      cancel-in-progress: false
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 20
     permissions:
