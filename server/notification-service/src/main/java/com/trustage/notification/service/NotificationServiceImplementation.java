@@ -46,6 +46,7 @@ public class NotificationServiceImplementation implements NotificationService{
 
         for(Long recipientId : event.recipientIds()) {
             Notification notification = new Notification();
+            notification.setEventId(event.eventId());
             notification.setUserId(recipientId);
             notification.setType(event.type());
             notification.setJobId(event.jobId());

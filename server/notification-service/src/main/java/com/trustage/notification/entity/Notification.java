@@ -7,6 +7,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "notifications")
@@ -19,6 +20,9 @@ public class Notification {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "event_id", nullable = false, updatable = false)
+    private UUID eventId;
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
@@ -26,7 +30,7 @@ public class Notification {
     @Enumerated(EnumType.STRING)
     private NotificationType type;
 
-    @Column(name = "job_request_id", nullable = false)
+    @Column(name = "job_request_id")
     private Long jobRequestId;
 
     @Column(name = "job_id", nullable = true)

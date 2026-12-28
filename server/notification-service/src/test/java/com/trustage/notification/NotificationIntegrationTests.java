@@ -71,6 +71,19 @@ class NotificationIntegrationTests {
     }
 
     @Test
+    void notificationWithoutJobRequestIsSaved() throws Exception {
+        kafkaTemplate.send("notifications", """
+                {"eventId":"0d0f5f0c-52c5-4d0e-8a0b-6a3f5b1f7f21","occurredAt":"2026-12-28T10:15:30Z",\
+                "type":"OFFER_ACCEPTED","recipientIds":[5]}
+                """);
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> notificationRepository.count() == 1);
+        as(CLIENT, get(URL)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("OFFER_ACCEPTED"))
+                .andExpect(jsonPath("$[0].jobRequestId").isEmpty());
+    }
+
+    @Test
     void everyoneSeesOnlyTheirNotificationsNewestFirst() throws Exception {
         create(NotificationType.OFFER_RECEIVED, null, CLIENT);
         create(NotificationType.JOB_STARTED, 3L, CLIENT);
