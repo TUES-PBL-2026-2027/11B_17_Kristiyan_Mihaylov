@@ -14,3 +14,4 @@ resources:
   - notification-service.yaml
   - gateway.yaml
   - client.yaml
+  - network-policies.yaml
