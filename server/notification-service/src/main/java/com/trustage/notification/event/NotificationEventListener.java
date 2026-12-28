@@ -2,10 +2,12 @@ package com.trustage.notification.event;
 
 import com.trustage.notification.config.KafkaConfig;
 import com.trustage.notification.service.NotificationService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -20,7 +22,7 @@ public class NotificationEventListener {
     }
 
     @KafkaListener(topics = KafkaConfig.NOTIFICATIONS_TOPIC)
-    public void onEvent(NotificationEvent event) {
+    public void onEvent(@Payload @Valid NotificationEvent event) {
         try {
             notificationService.create(event);
         } catch (DataIntegrityViolationException ex) {

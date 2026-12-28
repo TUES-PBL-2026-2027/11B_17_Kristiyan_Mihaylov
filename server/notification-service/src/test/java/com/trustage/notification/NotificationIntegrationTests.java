@@ -6,6 +6,9 @@ import com.trustage.notification.event.NotificationEvent;
 import com.trustage.notification.event.NotificationEventListener;
 import com.trustage.notification.repository.NotificationRepository;
 import com.trustage.notification.service.NotificationService;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,14 +16,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.kafka.KafkaContainer;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -49,6 +57,8 @@ class NotificationIntegrationTests {
     @Autowired
     private NotificationService notificationService;
     @Autowired
+    private KafkaContainer kafka;
+    @Autowired
     private NotificationEventListener listener;
     @MockitoSpyBean
     private NotificationRepository notificationRepository;
@@ -60,7 +70,6 @@ class NotificationIntegrationTests {
 
     @Test
     void messageFromKafkaBecomesNotificationForEveryRecipient() {
-        kafkaTemplate.send("notifications", "not json");
         kafkaTemplate.send("notifications", """
                 {"eventId":"7b1f6f0e-3c55-4d7a-9f0e-2f7a4a5d9c11","occurredAt":"2026-12-28T10:15:30Z",\
                 "type":"OFFER_ACCEPTED","jobRequestId":12,"jobId":3,"recipientIds":[5,7]}
@@ -88,6 +97,34 @@ class NotificationIntegrationTests {
         as(CLIENT, get(URL)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("OFFER_ACCEPTED"))
                 .andExpect(jsonPath("$[0].jobRequestId").isEmpty());
+    }
+
+    @Test
+    void unreadableMessagesGoToTheDeadLetterTopicWithoutBlockingTheNext() {
+        String unknownType = """
+                {"eventId":"e1f7f3c2-90a4-4c39-8a55-2f3f0c6f1b01","type":"SOMETHING_NEW","jobRequestId":12,"recipientIds":[5]}""";
+        String withoutEventId = """
+                {"type":"JOB_STARTED","jobRequestId":12,"recipientIds":[5]}""";
+        List<String> unreadable = List.of(unknownType, withoutEventId, "not json");
+        unreadable.forEach(message -> kafkaTemplate.send("notifications", message));
+        kafkaTemplate.send("notifications", """
+                {"eventId":"e1f7f3c2-90a4-4c39-8a55-2f3f0c6f1b02","occurredAt":"2026-12-28T10:15:30Z",\
+                "type":"JOB_STARTED","jobRequestId":12,"jobId":3,"recipientIds":[7]}
+                """);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> notificationRepository.count() == 1);
+        assertThat(notificationRepository.findAll()).extracting(Notification::getUserId).containsExactly(WORKER);
+
+        Map<String, Object> properties = Map.of(
+                "bootstrap.servers", kafka.getBootstrapServers(),
+                "group.id", "dead-letter-tests",
+                "auto.offset.reset", "earliest");
+        try (Consumer<String, String> consumer = new DefaultKafkaConsumerFactory<>(
+                properties, new StringDeserializer(), new StringDeserializer()).createConsumer()) {
+            consumer.subscribe(List.of("notifications.DLT"));
+            assertThat(KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(30), unreadable.size()))
+                    .extracting(ConsumerRecord::value).containsExactlyElementsOf(unreadable);
+        }
     }
 
     @Test
