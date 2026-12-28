@@ -112,3 +112,48 @@ jobs:
             docker build --label "org.opencontainers.image.source=$SOURCE" -t "$image" -f "$dockerfile" "$context"
             docker push "$image"
           done
+
+  deploy:
+    name: Deploy to kind
+    needs: build-and-push
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      KUBE_CONTEXT: kind-trustage
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Use the images from this commit
+        working-directory: k8s
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TAG: ${{ github.sha }}
+        run: |
+          registry="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          for service in $SERVICES; do
+            kustomize edit set image "trustage/$service=$registry/trustage-$service:$TAG"
+          done
+
+      - name: Create the image pull secret
+        env:
+          USERNAME: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          kubectl --context "$KUBE_CONTEXT" apply -f k8s/namespace.yaml
+          kubectl --context "$KUBE_CONTEXT" -n trustage create secret docker-registry ghcr \
+            --docker-server=ghcr.io --docker-username="$USERNAME" --docker-password="$TOKEN" \
+            --dry-run=client -o yaml | kubectl --context "$KUBE_CONTEXT" apply -f -
+
+      - name: Deploy
+        run: kubectl --context "$KUBE_CONTEXT" apply -k k8s
+
+      - name: Wait for the rollout
+        run: |
+          for service in $SERVICES; do
+            kubectl --context "$KUBE_CONTEXT" -n trustage rollout status "deployment/$service" --timeout=10m
+          done

@@ -40,3 +40,15 @@ kind delete cluster --name trustage
 ```
 
 Втората команда изтрива клъстера заедно с данните в него.
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/ci.yml`) изпълнява:
+
+| Job | Къде | Кога | Какво прави |
+|---|---|---|---|
+| `server`, `client` | GitHub | При всеки push в `main` и pull request | Тестове на сървисите, проверка на типовете и lint |
+| `build-and-push` | Self-hosted runner | При push в `main`, след тестовете | Прави 7-те образа и ги качва в GHCR с таг SHA на commit-а |
+| `deploy` | Self-hosted runner | След `build-and-push` | Обновява kind клъстера `trustage` с новите образи |
+
+Self-hosted runner-ът е Mac с Apple Silicon. На него трябва да има Docker, `kubectl`, `kind` и `kustomize`, а клъстерът да е създаден веднъж с `./k8s/deploy.sh`, защото оттам идват тайните за базата, имейла и JWT ключовете.

@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: trustage
 resources:
   - namespace.yaml
+  - service-account.yaml
   - config.yaml
   - postgres.yaml
   - kafka.yaml
