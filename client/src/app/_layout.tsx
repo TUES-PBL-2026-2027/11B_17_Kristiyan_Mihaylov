@@ -89,6 +89,7 @@ function Navigation() {
         <Stack.Screen name="forgot-password" options={{ headerShown: false, title: 'Забравена парола' }} />
       </Stack.Protected>
       <Stack.Screen name="reset-password" options={{ headerShown: false, title: 'Нова парола' }} />
+      <Stack.Screen name="verify-email" options={{ headerShown: false, title: 'Потвърждаване на имейл' }} />
     </Stack>
   );
 }

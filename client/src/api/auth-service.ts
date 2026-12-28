@@ -20,6 +20,8 @@ export const authService = {
       await request<void>('POST', '/auth/logout', { body: { refreshToken }, anonymous: true });
     }
   },
+  verifyEmail: (token: string) =>
+    request<void>('GET', `/auth/verify-email?token=${encodeURIComponent(token)}`, { anonymous: true }),
   resendVerification: (email: string) =>
     request<void>('POST', '/auth/resend-verification', { body: { email }, anonymous: true }),
   forgotPassword: (email: string) =>

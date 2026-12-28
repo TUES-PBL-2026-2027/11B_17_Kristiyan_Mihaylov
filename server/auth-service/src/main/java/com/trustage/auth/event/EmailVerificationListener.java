@@ -9,8 +9,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 public class EmailVerificationListener {
-    private static final String VERIFY_PATH = "/api/v1/auth/verify-email?token=";
-
     private final EmailService emailService;
     private final AppProperties appProperties;
 
@@ -22,7 +20,7 @@ public class EmailVerificationListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onVerificationRequested(EmailVerificationRequestedEvent event) {
-        String link = appProperties.baseUrl() + VERIFY_PATH + event.rawToken();
+        String link = appProperties.emailVerification().url() + "?token=" + event.rawToken();
         emailService.sendVerificationEmail(event.email(), event.firstName(), link);
     }
 }

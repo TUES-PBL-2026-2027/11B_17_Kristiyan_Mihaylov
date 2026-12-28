@@ -42,8 +42,8 @@ spec:
           env:
             - name: DB_URL
               value: jdbc:postgresql://postgres:5432/auth_db
-            - name: APP_BASE_URL
-              value: http://localhost:3000
+            - name: EMAIL_VERIFICATION_URL
+              value: http://localhost:3000/verify-email
             - name: PASSWORD_RESET_URL
               value: http://localhost:3000/reset-password
           volumeMounts:

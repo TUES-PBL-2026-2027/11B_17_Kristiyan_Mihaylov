@@ -146,3 +146,65 @@ export function EmptyScene() {
     </Svg>
   );
 }
+
+export function MailScene({ width, verified = false }: { width: number; verified?: boolean }) {
+  return (
+    <Svg width={width} height={(width * 230) / 400} viewBox="0 0 400 230">
+      <Circle cx="200" cy="112" r="108" fill="#FFFFFF" opacity="0.08" />
+      <Circle cx="200" cy="112" r="80" fill="#FFFFFF" opacity="0.08" />
+      <G fill="#FFFFFF" opacity="0.3">
+        <Path d="M40 74a13 13 0 0 1 24-7 11 11 0 0 1 18 7 9 9 0 0 1-1 18H42a9 9 0 0 1-2-18Z" />
+        <Path d="M326 46a10 10 0 0 1 18-5 9 9 0 0 1 14 5 7 7 0 0 1-1 14h-30a7 7 0 0 1-1-14Z" />
+      </G>
+      <Ellipse cx="200" cy="210" rx="170" ry="12" fill="#071C4D" opacity="0.28" />
+
+      <Rect x="50" y="172" width="54" height="36" fill="#D5E4FF" />
+      <Path d="m42 175 35-29 35 29-6 6-29-24-29 24z" fill="#071C4D" />
+      <Path d="M70 208v-19a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v19z" fill="#1356E0" />
+
+      <Rect x="329" y="170" width="6" height="38" rx="3" fill="#0A2C74" />
+      <Circle cx="332" cy="153" r="23" fill="#6FA8FF" />
+      <Circle cx="344" cy="165" r="14" fill="#8DB9FF" />
+      <Circle cx="321" cy="166" r="13" fill="#A9CBFF" />
+
+      <Path d="M122 116 194 60a10 10 0 0 1 12 0l72 56v80a12 12 0 0 1-12 12H134a12 12 0 0 1-12-12z" fill="#0A2C74" />
+      <Path d="M144 30a8 8 0 0 1 8-8h96a8 8 0 0 1 8 8v142H144z" fill="#FFFFFF" />
+      <Path
+        d="m173 69 27-22 27 22"
+        stroke="#0A2C74"
+        strokeWidth="9"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="m187 83 10 10 18-19"
+        stroke="#2E7BFF"
+        strokeWidth="9"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Rect x="168" y="112" width="64" height="7" rx="3.500" fill="#C9DDFF" />
+      <Rect x="178" y="126" width="44" height="7" rx="3.500" fill="#D5E4FF" />
+      <Path d="M122 118v78a12 12 0 0 0 4 9l66-45z" fill="#8DB9FF" />
+      <Path d="M278 118v78a12 12 0 0 1-4 9l-66-45z" fill="#6FA8FF" />
+      <Path d="m126 205 66-48a14 14 0 0 1 16 0l66 48a12 12 0 0 1-8 3H134a12 12 0 0 1-8-3z" fill="#D3E3FF" />
+
+      {verified ? (
+        <G>
+          <Circle cx="258" cy="40" r="25" fill="#FFFFFF" />
+          <Circle cx="258" cy="40" r="20" fill="#2E7BFF" />
+          <Path
+            d="m249 41 6 6 12-13"
+            stroke="#FFFFFF"
+            strokeWidth="5"
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </G>
+      ) : null}
+    </Svg>
+  );
+}

@@ -18,9 +18,9 @@ spring:
     open-in-view: false
 
 app:
-  base-url: ${APP_BASE_URL:http://localhost:8081}
   email-verification:
     token-ttl: 24h
+    url: ${EMAIL_VERIFICATION_URL:trustage://verify-email}
   password-reset:
     token-ttl: 30m
     url: ${PASSWORD_RESET_URL:trustage://reset-password}
