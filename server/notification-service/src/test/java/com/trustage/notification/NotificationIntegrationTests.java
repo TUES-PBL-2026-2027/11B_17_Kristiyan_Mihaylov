@@ -3,6 +3,7 @@ package com.trustage.notification;
 import com.trustage.notification.entity.Notification;
 import com.trustage.notification.entity.enums.NotificationType;
 import com.trustage.notification.event.NotificationEvent;
+import com.trustage.notification.event.NotificationEventListener;
 import com.trustage.notification.repository.NotificationRepository;
 import com.trustage.notification.service.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,7 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -22,7 +25,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,6 +49,8 @@ class NotificationIntegrationTests {
     @Autowired
     private NotificationService notificationService;
     @Autowired
+    private NotificationEventListener listener;
+    @MockitoSpyBean
     private NotificationRepository notificationRepository;
 
     @BeforeEach
@@ -81,6 +88,44 @@ class NotificationIntegrationTests {
         as(CLIENT, get(URL)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("OFFER_ACCEPTED"))
                 .andExpect(jsonPath("$[0].jobRequestId").isEmpty());
+    }
+
+    @Test
+    void repeatedEventCreatesOneNotificationPerRecipient() {
+        String message = """
+                {"eventId":"5a3c1f0e-7f0b-4b52-9d62-0c1b8f0d3e44","occurredAt":"2026-12-28T10:15:30Z",\
+                "type":"OFFER_ACCEPTED","jobRequestId":12,"jobId":3,"recipientIds":[5,7]}
+                """;
+        kafkaTemplate.send("notifications", message);
+        kafkaTemplate.send("notifications", message);
+        kafkaTemplate.send("notifications", """
+                {"eventId":"c6e0a3b1-1d5e-4a55-8c0c-6f8e2b9d7a10","occurredAt":"2026-12-28T10:15:31Z",\
+                "type":"JOB_STARTED","jobRequestId":12,"jobId":3,"recipientIds":[9]}
+                """);
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> notificationRepository.countByUserIdAndReadFalse(9L) == 1);
+        assertThat(notificationRepository.findAll())
+                .extracting(Notification::getUserId).containsExactlyInAnyOrder(CLIENT, WORKER, 9L);
+    }
+
+    @Test
+    void databaseRejectsDuplicatesThatPassTheCheck() {
+        NotificationEvent event = new NotificationEvent(
+                UUID.randomUUID(), Instant.now(), NotificationType.JOB_STARTED, 12L, 3L, Set.of(CLIENT, WORKER));
+        listener.onEvent(event);
+        doReturn(Set.of()).when(notificationRepository).findUserIdsByEventId(event.eventId());
+
+        listener.onEvent(event);
+
+        assertThat(notificationRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void otherDatabaseErrorsAreNotHidden() {
+        NotificationEvent event = new NotificationEvent(
+                null, Instant.now(), NotificationType.JOB_STARTED, 12L, 3L, Set.of(CLIENT));
+
+        assertThatThrownBy(() -> listener.onEvent(event)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

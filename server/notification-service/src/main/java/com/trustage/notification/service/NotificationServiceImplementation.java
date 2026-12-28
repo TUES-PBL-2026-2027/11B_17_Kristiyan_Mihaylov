@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class NotificationServiceImplementation implements NotificationService{
@@ -43,16 +44,24 @@ public class NotificationServiceImplementation implements NotificationService{
     @Override
     @Transactional
     public void create(NotificationEvent event) {
+        Set<Long> alreadyNotified = notificationRepository.findUserIdsByEventId(event.eventId());
 
-        for(Long recipientId : event.recipientIds()) {
-            Notification notification = new Notification();
-            notification.setEventId(event.eventId());
-            notification.setUserId(recipientId);
-            notification.setType(event.type());
-            notification.setJobId(event.jobId());
-            notification.setJobRequestId(event.jobRequestId());
-            this.notificationRepository.save(notification);
-        }
+        List<Notification> notifications = event.recipientIds()
+            .stream()
+            .filter(recipientId -> !alreadyNotified.contains(recipientId))
+            .map(recipientId -> toNotification(event, recipientId))
+            .toList();
 
+        notificationRepository.saveAll(notifications);
+    }
+
+    private Notification toNotification(NotificationEvent event, Long recipientId) {
+        Notification notification = new Notification();
+        notification.setEventId(event.eventId());
+        notification.setUserId(recipientId);
+        notification.setType(event.type());
+        notification.setJobId(event.jobId());
+        notification.setJobRequestId(event.jobRequestId());
+        return notification;
     }
 }
