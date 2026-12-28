@@ -8,13 +8,17 @@ x-healthcheck: &healthcheck
   retries: 30
   start_period: 10s
 
+x-database: &database
+  DB_USERNAME: ${DB_USERNAME:?copy .env.example to .env}
+  DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+
 services:
   postgres:
     image: postgres:18
     container_name: trustage-postgres
     environment:
-      POSTGRES_USER: trustage
-      POSTGRES_PASSWORD: trustage
+      POSTGRES_USER: ${DB_USERNAME:?copy .env.example to .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
       POSTGRES_DB: auth_db
     ports:
       - "5432:5432"
@@ -24,7 +28,7 @@ services:
     networks:
       - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U trustage -d auth_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d auth_db"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -67,9 +71,8 @@ services:
     volumes:
       - ./server/auth-service/keys:/app/keys:ro
     environment:
+      <<: *database
       DB_URL: jdbc:postgresql://postgres:5432/auth_db
-      DB_USERNAME: trustage
-      DB_PASSWORD: trustage
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:3000/reset-password}
     depends_on:
@@ -88,9 +91,8 @@ services:
       dockerfile: company-service/Dockerfile
     image: trustage/company-service:latest
     environment:
+      <<: *database
       DB_URL: jdbc:postgresql://postgres:5432/company_db
-      DB_USERNAME: trustage
-      DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
     depends_on:
       postgres:
@@ -108,9 +110,8 @@ services:
       dockerfile: job-service/Dockerfile
     image: trustage/job-service:latest
     environment:
+      <<: *database
       DB_URL: jdbc:postgresql://postgres:5432/job_db
-      DB_USERNAME: trustage
-      DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
       COMPANY_SERVICE_URL: http://company-service:8082
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -135,9 +136,8 @@ services:
       dockerfile: feedback-service/Dockerfile
     image: trustage/feedback-service:latest
     environment:
+      <<: *database
       DB_URL: jdbc:postgresql://postgres:5432/feedback_db
-      DB_USERNAME: trustage
-      DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
       JOB_SERVICE_URL: http://job-service:8083
     depends_on:
@@ -156,9 +156,8 @@ services:
       dockerfile: notification-service/Dockerfile
     image: trustage/notification-service:latest
     environment:
+      <<: *database
       DB_URL: jdbc:postgresql://postgres:5432/notification_db
-      DB_USERNAME: trustage
-      DB_PASSWORD: trustage
       AUTH_SERVICE_URL: http://auth-service:8081
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
