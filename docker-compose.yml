@@ -21,7 +21,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
       POSTGRES_DB: auth_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./docker/postgres/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
     mem_limit: 768m
     ports:
-      - "29092:29092"
+      - "127.0.0.1:29092:29092"
     environment:
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
       KAFKA_NODE_ID: 1
