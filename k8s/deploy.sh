@@ -38,4 +38,4 @@ for service in "${SERVICES[@]}"; do
   k rollout status "deployment/$service" --timeout=10m
 done
 
-echo "Ready. Run: kubectl --context kind-$CLUSTER -n trustage port-forward service/client 3000:80"
+echo "Ready. Run: kubectl --context kind-$CLUSTER -n trustage port-forward service/client 3000:8080"

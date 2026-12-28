@@ -209,7 +209,7 @@ services:
       context: ./client
     image: trustage/client:latest
     ports:
-      - "3000:80"
+      - "3000:8080"
     environment:
       GATEWAY_URL: http://gateway:8080
     depends_on:
@@ -220,7 +220,7 @@ services:
       - frontend
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
 
 networks:
   backend:
