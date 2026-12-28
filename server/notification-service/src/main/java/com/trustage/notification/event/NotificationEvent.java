@@ -13,5 +13,5 @@ public record NotificationEvent(@NotNull UUID eventId,
                                 @NotNull NotificationType type,
                                 Long jobRequestId,
                                 Long jobId,
-                                @NotNull Set<Long> recipientIds) {
+                                @NotNull Set<@NotNull Long> recipientIds) {
 }
