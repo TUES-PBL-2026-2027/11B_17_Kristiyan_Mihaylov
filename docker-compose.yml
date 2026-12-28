@@ -21,6 +21,8 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./docker/postgres/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    networks:
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U trustage -d auth_db"]
       interval: 5s
@@ -47,6 +49,8 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafka-data:/var/lib/kafka/data
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9092"]
@@ -71,6 +75,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
@@ -89,6 +95,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
@@ -114,6 +122,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
@@ -133,6 +143,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
@@ -154,6 +166,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    networks:
+      - backend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8085 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
@@ -183,6 +197,9 @@ services:
         condition: service_healthy
       notification-service:
         condition: service_healthy
+    networks:
+      - backend
+      - frontend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q UP <&3"]
@@ -200,9 +217,15 @@ services:
       gateway:
         condition: service_healthy
         restart: true
+    networks:
+      - frontend
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+
+networks:
+  backend:
+  frontend:
 
 volumes:
   postgres-data:
