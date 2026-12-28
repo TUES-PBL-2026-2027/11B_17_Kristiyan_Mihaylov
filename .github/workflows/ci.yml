@@ -106,7 +106,12 @@ jobs:
             fi
             image="$registry/trustage-$service:$TAG"
             docker build --label "org.opencontainers.image.source=$SOURCE" -t "$image" -f "$dockerfile" "$context"
-            docker push "$image"
+            for attempt in 1 2 3 4 5; do
+              docker push "$image" && break
+              [ "$attempt" -lt 5 ] || exit 1
+              echo "Push of $service failed, attempt $attempt of 5"
+              sleep 10
+            done
           done
 
   deploy:
