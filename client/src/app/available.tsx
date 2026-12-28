@@ -19,7 +19,7 @@ import {
   TextLink,
 } from '@/components/ui';
 import { dateTime } from '@/format';
-import { useAvailableCompanies } from '@/queries';
+import { isMember, useAvailableCompanies, useMemberships } from '@/queries';
 import { router } from 'expo-router';
 
 type Search = { serviceType: ServiceType; city: string; inspectionAt: string };
@@ -31,6 +31,8 @@ export default function Available() {
   const [search, setSearch] = useState<Search | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const results = useAvailableCompanies(search);
+  const { data: memberships } = useMemberships();
+  const companies = results.data?.filter(({ companyId }) => !isMember(memberships, companyId)) ?? [];
 
   const submit = () => {
     setSubmitted(true);
@@ -62,13 +64,13 @@ export default function Available() {
                 <Loading />
               ) : results.isError ? (
                 <LoadError error={results.error} onRetry={() => void results.refetch()} />
-              ) : results.data.length === 0 ? (
+              ) : companies.length === 0 ? (
                 <Empty
                   title="Няма свободни майстори"
                   text="Опитай друг час или остави града празен, за да търсиш навсякъде."
                 />
               ) : (
-                results.data.map((company) => (
+                companies.map((company) => (
                   <Card key={company.companyId}>
                     <View style={styles.header}>
                       <Avatar name={company.companyName} size={52} square />

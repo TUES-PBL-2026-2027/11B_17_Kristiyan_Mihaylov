@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AvailableCompany, Company } from '@/api/types';
 import { daysFromToday, isoDate } from '@/format';
-import { useAvailableCompanies } from '@/queries';
+import { isMember, useAvailableCompanies, useMemberships } from '@/queries';
+import { useSession } from '@/session';
 import { DayPicker, TimePicker, toInspectionTime } from './pickers';
 import { Button, Card, Chip, ErrorNotice, Loading, Notice, Text } from './ui';
 
@@ -73,6 +74,22 @@ export function WorkerChoice({
 }
 
 export function BookingPanel({ company }: { company: Company }) {
+  const { user } = useSession();
+  const memberships = useMemberships();
+
+  if (user?.role === 'ADMIN') {
+    return <Notice>Администраторите не могат да запазват огледи.</Notice>;
+  }
+  if (memberships.isPending) {
+    return <Loading />;
+  }
+  if (isMember(memberships.data, company.id)) {
+    return <Notice>Работиш в тази фирма, затова не можеш да запазиш оглед при нея.</Notice>;
+  }
+  return <BookingForm company={company} />;
+}
+
+function BookingForm({ company }: { company: Company }) {
   const { day, setDay, time, setTime, inspectionAt, error } = useInspectionTime();
   const results = useAvailableCompanies(
     inspectionAt ? { serviceType: company.serviceType, city: company.city, inspectionAt } : null,

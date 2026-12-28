@@ -30,6 +30,7 @@ import {
 import { companyStatusLabels, roleLabels, serviceLabel, type IconName } from '@/labels';
 import {
   useAction,
+  useCompanyInvitations,
   useCompanyJobs,
   useCompanyMembers,
   useCompanyRequests,
@@ -186,16 +187,18 @@ function Team({ membership: { company, role: myRole } }: { membership: Membershi
   const { data, error, refetch } = useCompanyMembers(company.id);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<CompanyRole>('WORKER');
-  const add = useAction(
-    () => companyService.addMember(company.id, { email: email.trim(), role }),
+  const invitations = useCompanyInvitations(company.id);
+  const invite = useAction(
+    () => companyService.invite(company.id, { email: email.trim(), role }),
     () => setEmail(''),
   );
+  const withdraw = useAction((id: number) => companyService.withdrawInvitation(company.id, id));
   const remove = useAction((userId: number) => companyService.removeMember(company.id, userId));
 
   return (
     <Columns
       aside={
-        <Section title="Добави човек">
+        <Section title="Покани човек">
           <Card>
             <Field
               label="Имейл"
@@ -204,8 +207,8 @@ function Team({ membership: { company, role: myRole } }: { membership: Membershi
               onChangeText={setEmail}
               autoCapitalize="none"
               keyboardType="email-address"
-              hint="Човекът трябва вече да има потвърден профил."
-              error={fieldError(add.error, 'email')}
+              hint="Човекът трябва да има потвърден профил. Влиза в екипа, след като приеме поканата."
+              error={fieldError(invite.error, 'email')}
             />
             {myRole === 'OWNER' ? (
               <View style={styles.wrap}>
@@ -213,45 +216,79 @@ function Team({ membership: { company, role: myRole } }: { membership: Membershi
                 <Chip label="Мениджър" selected={role === 'MANAGER'} onPress={() => setRole('MANAGER')} />
               </View>
             ) : null}
-            <ErrorNotice error={add.error} />
-            <Button label="Добави" onPress={() => add.mutate()} loading={add.isPending} disabled={!email.trim()} />
+            <ErrorNotice error={invite.error} />
+            {invite.isSuccess ? <Notice tone="primary">Поканата е изпратена.</Notice> : null}
+            <Button
+              label="Изпрати покана"
+              icon="mail"
+              onPress={() => invite.mutate()}
+              loading={invite.isPending}
+              disabled={!email.trim()}
+            />
           </Card>
         </Section>
       }
       asideFirst
       main={
-        <Section title="Екип">
-          <ErrorNotice error={remove.error} />
-          {error ? (
-            <LoadError error={error} onRetry={() => void refetch()} />
-          ) : !data ? (
-            <Loading />
-          ) : (
-            data.map((member) => {
-              const removable = member.role === 'WORKER' || (myRole === 'OWNER' && member.role === 'MANAGER');
-              return (
-                <Card key={member.id}>
+        <>
+          {invitations.data?.length ? (
+            <Section title="Чакат отговор">
+              <ErrorNotice error={withdraw.error} />
+              {invitations.data.map((invitation) => (
+                <Card key={invitation.id}>
                   <View style={styles.member}>
-                    <Avatar name={member.displayName ?? roleLabels[member.role]} size={46} />
+                    <Avatar name={invitation.displayName} size={46} />
                     <View>
-                      <Text variant="heading">{member.displayName ?? roleLabels[member.role]}</Text>
-                      {member.displayName ? <Text variant="small">{roleLabels[member.role]}</Text> : null}
+                      <Text variant="heading">{invitation.displayName}</Text>
+                      <Text variant="small">{roleLabels[invitation.role]}</Text>
                     </View>
                   </View>
-                  {removable ? (
+                  {invitation.role === 'WORKER' || myRole === 'OWNER' ? (
                     <ConfirmButton
-                      label="Премахни"
-                      question={`Да премахнем ли ${member.displayName ?? 'този човек'} от фирмата?`}
-                      confirmLabel="Премахни"
-                      onConfirm={() => remove.mutate(member.userId)}
-                      loading={remove.isPending}
+                      label="Оттегли поканата"
+                      question={`Да оттеглим ли поканата към ${invitation.displayName}?`}
+                      confirmLabel="Оттегли"
+                      onConfirm={() => withdraw.mutate(invitation.id)}
+                      loading={withdraw.isPending && withdraw.variables === invitation.id}
                     />
                   ) : null}
                 </Card>
-              );
-            })
-          )}
-        </Section>
+              ))}
+            </Section>
+          ) : null}
+          <Section title="Екип">
+            <ErrorNotice error={remove.error} />
+            {error ? (
+              <LoadError error={error} onRetry={() => void refetch()} />
+            ) : !data ? (
+              <Loading />
+            ) : (
+              data.map((member) => {
+                const removable = member.role === 'WORKER' || (myRole === 'OWNER' && member.role === 'MANAGER');
+                return (
+                  <Card key={member.id}>
+                    <View style={styles.member}>
+                      <Avatar name={member.displayName ?? roleLabels[member.role]} size={46} />
+                      <View>
+                        <Text variant="heading">{member.displayName ?? roleLabels[member.role]}</Text>
+                        {member.displayName ? <Text variant="small">{roleLabels[member.role]}</Text> : null}
+                      </View>
+                    </View>
+                    {removable ? (
+                      <ConfirmButton
+                        label="Премахни"
+                        question={`Да премахнем ли ${member.displayName ?? 'този човек'} от фирмата?`}
+                        confirmLabel="Премахни"
+                        onConfirm={() => remove.mutate(member.userId)}
+                        loading={remove.isPending}
+                      />
+                    ) : null}
+                  </Card>
+                );
+              })
+            )}
+          </Section>
+        </>
       }
     />
   );

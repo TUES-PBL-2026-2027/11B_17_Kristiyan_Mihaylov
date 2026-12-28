@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { RepairScene } from '@/components/art';
 import { CompanyCard, OrderCard, ServiceTile } from '@/components/domain';
+import { MyInvitations } from '@/components/invitations';
 import { Brand, useMemberRoles } from '@/components/navigation';
 import { Button, Card, Field, Grid, Hero, Loading, LoadError, Screen, Section, Text, TextLink } from '@/components/ui';
 import { services, type IconName } from '@/labels';
@@ -61,9 +62,13 @@ export default function Home() {
             />
           </View>
           <Button label="Покажи фирмите" icon="search" onPress={searchCompanies} />
-          <Button label="Виж свободните часове" kind="quiet" icon="time" onPress={() => router.push('/available')} />
+          {user?.role === 'ADMIN' ? null : (
+            <Button label="Виж свободните часове" kind="quiet" icon="time" onPress={() => router.push('/available')} />
+          )}
         </View>
       </Card>
+
+      <MyInvitations />
 
       {current.length > 0 ? (
         <Section
@@ -136,7 +141,7 @@ export default function Home() {
               Имаш фирма за ремонти?
             </Text>
             <Text style={{ color: colors.onDark }}>
-              Регистрирай я, добави майсторите си и приемай огледи направо в приложението.
+              Регистрирай я, покани майсторите си и приемай огледи направо в приложението.
             </Text>
           </View>
           <Button label="Регистрирай фирма" kind="white" icon="business" onPress={() => router.push('/company/new')} />

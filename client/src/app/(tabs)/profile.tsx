@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { MyInvitations } from '@/components/invitations';
 import {
   Avatar,
   Badge,
@@ -48,9 +49,13 @@ export default function Profile() {
                     icon="shield-checkmark"
                     onPress={() => router.push('/review-companies')}
                   />
+                  {user.systemAdmin ? (
+                    <Button label="Администратори" kind="quiet" icon="people" onPress={() => router.push('/admins')} />
+                  ) : null}
                 </Card>
               </Section>
             ) : null}
+            <MyInvitations />
             <Section title="Моите фирми">
               {memberships.isError ? (
                 <LoadError error={memberships.error} onRetry={() => void memberships.refetch()} />
@@ -71,7 +76,7 @@ export default function Profile() {
                   </Card>
                 ))
               )}
-              <Text>Предлагаш ремонти или сервиз? Регистрирай фирмата си и добави майсторите.</Text>
+              <Text>Предлагаш ремонти или сервиз? Регистрирай фирмата си и покани майсторите си.</Text>
               <Button
                 label="Регистрирай фирма"
                 kind="quiet"

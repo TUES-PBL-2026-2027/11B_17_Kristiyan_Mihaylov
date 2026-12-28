@@ -1,5 +1,5 @@
 import { request } from './http';
-import type { Company, CompanyMember, CompanyRole, CompanyWorkers, ServiceType } from './types';
+import type { Company, CompanyMember, CompanyRole, CompanyWorkers, Invitation, ServiceType } from './types';
 
 export type NewCompany = {
   companyName: string;
@@ -22,8 +22,15 @@ export const companyService = {
   members: (companyId: number) => request<CompanyMember[]>('GET', `/companies/${companyId}/members`),
   member: (companyId: number, userId: number) =>
     request<CompanyMember>('GET', `/companies/${companyId}/members/${userId}`),
-  addMember: (companyId: number, body: { email: string; role: CompanyRole }) =>
-    request<CompanyMember>('POST', `/companies/${companyId}/members`, { body }),
+  invite: (companyId: number, body: { email: string; role: CompanyRole }) =>
+    request<Invitation>('POST', `/companies/${companyId}/invitations`, { body }),
+  invitations: (companyId: number) => request<Invitation[]>('GET', `/companies/${companyId}/invitations`),
+  withdrawInvitation: (companyId: number, invitationId: number) =>
+    request<void>('DELETE', `/companies/${companyId}/invitations/${invitationId}`),
+  myInvitations: () => request<Invitation[]>('GET', '/companies/invitations/my'),
+  acceptInvitation: (invitationId: number) =>
+    request<CompanyMember>('POST', `/companies/invitations/${invitationId}/accept`),
+  declineInvitation: (invitationId: number) => request<void>('POST', `/companies/invitations/${invitationId}/decline`),
   removeMember: (companyId: number, userId: number) =>
     request<void>('DELETE', `/companies/${companyId}/members/${userId}`),
   pending: () => request<Company[]>('GET', '/companies/pending'),
