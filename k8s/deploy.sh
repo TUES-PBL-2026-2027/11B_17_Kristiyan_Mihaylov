@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 CLUSTER="${CLUSTER:-trustage}"
 DB_ENV_FILE="${DB_ENV_FILE:-.env}"
 ENV_FILE="${ENV_FILE:-server/.env}"
+KIND_CONFIG="${KIND_CONFIG:-k8s/kind-config.yaml}"
 KEYS_DIR="${KEYS_DIR:-server/auth-service/keys}"
 SERVICES=(auth-service company-service job-service feedback-service notification-service gateway client)
 IMAGES=()
@@ -17,7 +18,12 @@ k() {
 }
 
 if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-  kind create cluster --name "$CLUSTER"
+  kind create cluster --name "$CLUSTER" --config "$KIND_CONFIG"
+elif ! docker port "$CLUSTER-control-plane" 30080 > /dev/null 2>&1; then
+  echo "Cluster $CLUSTER is stopped or was created without port 30080."
+  echo "Start it with: docker start $CLUSTER-control-plane"
+  echo "Or recreate it (deletes its data) with: kind delete cluster --name $CLUSTER"
+  exit 1
 fi
 
 docker compose build "${SERVICES[@]}"
@@ -38,4 +44,4 @@ for service in "${SERVICES[@]}"; do
   k rollout status "deployment/$service" --timeout=10m
 done
 
-echo "Ready. Run: kubectl --context kind-$CLUSTER -n trustage port-forward service/client 3000:8080"
+echo "Ready: http://localhost:3000"
