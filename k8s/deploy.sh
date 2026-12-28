@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CLUSTER="${CLUSTER:-trustage}"
+DB_ENV_FILE="${DB_ENV_FILE:-.env}"
 ENV_FILE="${ENV_FILE:-server/.env}"
 KEYS_DIR="${KEYS_DIR:-server/auth-service/keys}"
 SERVICES=(auth-service company-service job-service feedback-service notification-service gateway client)
@@ -23,8 +24,7 @@ docker compose build "${SERVICES[@]}"
 kind load docker-image --name "$CLUSTER" "${IMAGES[@]}"
 
 k apply -f k8s/namespace.yaml
-k create secret generic database --from-literal=DB_USERNAME=trustage --from-literal=DB_PASSWORD=trustage \
-  --dry-run=client -o yaml | k apply -f -
+k create secret generic database --from-env-file="$DB_ENV_FILE" --dry-run=client -o yaml | k apply -f -
 k create secret generic auth-env --from-env-file="$ENV_FILE" --dry-run=client -o yaml | k apply -f -
 k create secret generic auth-keys --from-file="$KEYS_DIR/private.pem" --from-file="$KEYS_DIR/public.pem" \
   --dry-run=client -o yaml | k apply -f -
