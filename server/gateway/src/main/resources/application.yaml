@@ -9,6 +9,7 @@ app:
     company: ${COMPANY_SERVICE_URL:http://localhost:8082}
     job: ${JOB_SERVICE_URL:http://localhost:8083}
     feedback: ${FEEDBACK_SERVICE_URL:http://localhost:8084}
+    notification: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
 spring:
   application:
@@ -46,6 +47,10 @@ spring:
               uri: ${app.services.feedback}
               predicates:
                 - Path=/api/v1/reviews/**
+            - id: notification-service
+              uri: ${app.services.notification}
+              predicates:
+                - Path=/api/v1/notifications/**
 
 management:
   endpoints:

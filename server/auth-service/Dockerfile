@@ -8,6 +8,7 @@ COPY gateway/build.gradle.kts gateway/
 COPY company-service/build.gradle.kts company-service/
 COPY job-service/build.gradle.kts job-service/
 COPY feedback-service/build.gradle.kts feedback-service/
+COPY notification-service/build.gradle.kts notification-service/
 RUN chmod +x gradlew && ./gradlew :auth-service:dependencies --no-daemon > /dev/null
 
 COPY auth-service/src auth-service/src
