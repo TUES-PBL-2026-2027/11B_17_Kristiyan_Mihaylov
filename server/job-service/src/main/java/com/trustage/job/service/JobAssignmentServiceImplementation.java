@@ -5,6 +5,8 @@ import com.trustage.job.dto.response.JobAssignmentResponse;
 import com.trustage.job.dto.response.JobResponse;
 import com.trustage.job.entity.Job;
 import com.trustage.job.entity.JobAssignment;
+import com.trustage.job.event.JobEventPublisher;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.AssignmentNotFoundException;
 import com.trustage.job.exception.JobNotActiveException;
 import com.trustage.job.repository.JobAssignmentRepository;
@@ -21,15 +23,18 @@ public class JobAssignmentServiceImplementation implements JobAssignmentService 
     private final JobAccess jobAccess;
     private final CompanyAccess companyAccess;
     private final AssignmentRule assignmentChain;
+    private final JobEventPublisher jobEventPublisher;
 
     JobAssignmentServiceImplementation(JobAssignmentRepository jobAssignmentRepository,
                                        JobAccess jobAccess,
                                        CompanyAccess companyAccess,
-                                       AssignmentRule assignmentChain) {
+                                       AssignmentRule assignmentChain,
+                                       JobEventPublisher jobEventPublisher) {
         this.jobAssignmentRepository = jobAssignmentRepository;
         this.jobAccess = jobAccess;
         this.companyAccess = companyAccess;
         this.assignmentChain = assignmentChain;
+        this.jobEventPublisher = jobEventPublisher;
     }
 
     @Override
@@ -42,7 +47,9 @@ public class JobAssignmentServiceImplementation implements JobAssignmentService 
         assignment.setJob(job);
         assignment.setWorkerId(request.workerId());
         assignment.setAssignedBy(userId);
-        return JobAssignmentResponse.from(jobAssignmentRepository.save(assignment));
+        JobAssignment saved = jobAssignmentRepository.save(assignment);
+        jobEventPublisher.publish(JobEventType.WORKERS_CHANGED, job);
+        return JobAssignmentResponse.from(saved);
     }
 
     @Override
@@ -57,6 +64,7 @@ public class JobAssignmentServiceImplementation implements JobAssignmentService 
         JobAssignment assignment = jobAssignmentRepository.findByJobIdAndWorkerId(jobId, workerId)
                 .orElseThrow(() -> new AssignmentNotFoundException(workerId, jobId));
         jobAssignmentRepository.delete(assignment);
+        jobEventPublisher.publish(JobEventType.WORKERS_CHANGED, job, workerId);
     }
 
     @Override

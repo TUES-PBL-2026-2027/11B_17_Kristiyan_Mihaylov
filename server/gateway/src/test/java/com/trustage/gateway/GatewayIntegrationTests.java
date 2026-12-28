@@ -66,6 +66,14 @@ class GatewayIntegrationTests {
     }
 
     @Test
+    void liveConnectionsReachJobServiceWithoutHeader() {
+        client.get().uri("/api/v1/live").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("GET /api/v1/live null");
+        client.get().uri("/api/v1/live/other").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void forwardsValidTokenToService() {
         String header = "Bearer " + token(SIGNING_KEY, ISSUER, 60);
 

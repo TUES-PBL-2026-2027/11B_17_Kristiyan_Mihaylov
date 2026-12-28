@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authService } from '@/api/auth-service';
 import { clearTokens, refreshSession, setSessionExpiredHandler, storeTokens } from '@/api/http';
+import { connectLive } from '@/api/live';
 import type { User } from '@/api/types';
 
 type Status = 'loading' | 'offline' | 'signedOut' | 'signedIn';
@@ -42,6 +43,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const start = setTimeout(restore, 0);
     return () => clearTimeout(start);
   }, [end, restore]);
+
+  useEffect(
+    () => (status === 'signedIn' ? connectLive(() => void queryClient.invalidateQueries()) : undefined),
+    [status, queryClient],
+  );
 
   const signIn = useCallback(
     async (email: string, password: string) => {

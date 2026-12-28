@@ -11,6 +11,8 @@ import com.trustage.job.client.UserInfo;
 import com.trustage.job.client.Worker;
 import com.trustage.job.entity.JobRequest;
 import com.trustage.job.entity.enums.ServiceType;
+import com.trustage.job.event.JobEvent;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.CompanyServiceUnavailableException;
 import com.trustage.job.repository.JobRepository;
 import com.trustage.job.repository.JobRequestRepository;
@@ -23,6 +25,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -34,6 +38,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -48,6 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class JobIntegrationTests {
     private static final String REQUESTS = "/api/v1/job-requests";
     private static final String OFFERS = "/api/v1/offers";
@@ -133,6 +139,23 @@ class JobIntegrationTests {
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.completedAt").isNotEmpty());
         changeStatus(MANAGER, jobId, "IN_PROGRESS").andExpect(status().isConflict());
+    }
+
+    @Test
+    void everyChangeIsAnnouncedToThePeopleInvolved(ApplicationEvents events) throws Exception {
+        long jobId = createJob();
+        String job = JOBS + "/" + jobId;
+        changeStatus(WORKER, jobId, "IN_PROGRESS").andExpect(status().isOk());
+        postUpdate(WORKER, job + "/updates", "Готово").andExpect(status().isCreated());
+        as(MANAGER, delete(job + "/workers/" + WORKER)).andExpect(status().isNoContent());
+
+        assertThat(events.stream(JobEvent.class).map(JobEvent::type)).containsExactly(
+                JobEventType.REQUEST_CREATED, JobEventType.OFFER_CREATED, JobEventType.OFFER_ACCEPTED,
+                JobEventType.JOB_STATUS_CHANGED, JobEventType.UPDATE_POSTED, JobEventType.WORKERS_CHANGED);
+        assertThat(events.stream(JobEvent.class)).allSatisfy(event -> {
+            assertThat(event.companyId()).isEqualTo(COMPANY);
+            assertThat(event.userIds()).containsExactlyInAnyOrder(CLIENT, WORKER);
+        });
     }
 
     @Test

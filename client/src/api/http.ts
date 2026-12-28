@@ -117,6 +117,14 @@ export function refreshSession(): Promise<AuthResponse | null> {
   return refreshing;
 }
 
+export async function liveToken(renew: boolean): Promise<string | null> {
+  if (renew && !(await refreshSession())) {
+    onSessionExpired();
+    return null;
+  }
+  return accessToken;
+}
+
 export async function request<T>(method: Method, path: string, options: Options = {}): Promise<T> {
   try {
     return await send<T>(method, path, options);

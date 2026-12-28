@@ -7,6 +7,8 @@ import com.trustage.job.entity.Job;
 import com.trustage.job.entity.JobUpdate;
 import com.trustage.job.entity.JobUpdatePhoto;
 import com.trustage.job.entity.enums.JobStatus;
+import com.trustage.job.event.JobEventPublisher;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.InvalidPhotoException;
 import com.trustage.job.exception.JobNotActiveException;
 import com.trustage.job.exception.PhotoNotFoundException;
@@ -37,17 +39,20 @@ public class JobUpdateServiceImplementation implements JobUpdateService {
     private final PhotoStorage photoStorage;
     private final JobUpdatePhotoRepository jobUpdatePhotoRepository;
     private final JobRepository jobRepository;
+    private final JobEventPublisher jobEventPublisher;
 
     public JobUpdateServiceImplementation(JobUpdateRepository jobUpdateRepository,
                                           JobAccess jobAccess,
                                           PhotoStorage photoStorage,
                                           JobUpdatePhotoRepository jobUpdatePhotoRepository,
-                                          JobRepository jobRepository) {
+                                          JobRepository jobRepository,
+                                          JobEventPublisher jobEventPublisher) {
         this.jobUpdateRepository = jobUpdateRepository;
         this.jobAccess = jobAccess;
         this.photoStorage = photoStorage;
         this.jobUpdatePhotoRepository = jobUpdatePhotoRepository;
         this.jobRepository = jobRepository;
+        this.jobEventPublisher = jobEventPublisher;
     }
 
     @Override
@@ -83,6 +88,7 @@ public class JobUpdateServiceImplementation implements JobUpdateService {
         try {
             photos.forEach(photo -> addPhoto(update, photo));
             JobUpdate saved = this.jobUpdateRepository.saveAndFlush(update);
+            this.jobEventPublisher.publish(JobEventType.UPDATE_POSTED, job);
             return JobUpdateResponse.from(saved);
         }
 

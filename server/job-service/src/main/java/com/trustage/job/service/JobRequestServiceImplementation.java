@@ -11,6 +11,8 @@ import com.trustage.job.entity.JobRequest;
 import com.trustage.job.entity.enums.JobRequestStatus;
 import com.trustage.job.entity.enums.OfferStatus;
 import com.trustage.job.entity.enums.ServiceType;
+import com.trustage.job.event.JobEventPublisher;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.CompanyNotFoundException;
 import com.trustage.job.exception.JobRequestNotFoundException;
 import com.trustage.job.exception.JobRequestNotOpenException;
@@ -34,17 +36,20 @@ public class JobRequestServiceImplementation implements JobRequestService {
     private final CompanyClient companyClient;
     private final UserClient userClient;
     private final CompanyAccess companyAccess;
+    private final JobEventPublisher jobEventPublisher;
 
     JobRequestServiceImplementation(JobRequestRepository jobRequestRepository,
                                     OfferRepository offerRepository,
                                     CompanyClient companyClient,
                                     UserClient userClient,
-                                    CompanyAccess companyAccess) {
+                                    CompanyAccess companyAccess,
+                                    JobEventPublisher jobEventPublisher) {
         this.jobRequestRepository = jobRequestRepository;
         this.offerRepository = offerRepository;
         this.companyClient = companyClient;
         this.userClient = userClient;
         this.companyAccess = companyAccess;
+        this.jobEventPublisher = jobEventPublisher;
     }
 
     @Override
@@ -94,6 +99,7 @@ public class JobRequestServiceImplementation implements JobRequestService {
         jobRequest.setDesiredDeadline(request.desiredDeadline());
         jobRequest.setServiceType(company.serviceType());
         JobRequest saved = jobRequestRepository.save(jobRequest);
+        jobEventPublisher.publish(JobEventType.REQUEST_CREATED, saved);
         return JobRequestResponse.from(saved);
     }
 
@@ -178,6 +184,7 @@ public class JobRequestServiceImplementation implements JobRequestService {
         jobRequest.setJobRequestStatus(status);
         offerRepository.findAllByJobRequestId(jobRequest.getId())
                 .forEach(offer -> offer.setOfferStatus(OfferStatus.REJECTED));
+        jobEventPublisher.publish(JobEventType.REQUEST_CLOSED, jobRequest);
     }
 
     private Set<Long> findBusyWorkers(Instant inspectionAt) {

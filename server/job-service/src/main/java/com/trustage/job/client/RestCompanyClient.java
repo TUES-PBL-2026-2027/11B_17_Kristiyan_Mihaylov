@@ -28,6 +28,13 @@ public class RestCompanyClient implements CompanyClient {
     }
 
     @Override
+    public List<CompanyInfo> findMyCompanies() {
+        return get(CompanyInfo[].class, "/api/v1/companies/my")
+                .map(List::of)
+                .orElse(List.of());
+    }
+
+    @Override
     public Optional<CompanyRole> findRole(Long companyId, Long userId) {
         return get(MemberResponse.class, "/api/v1/companies/{companyId}/members/{userId}", companyId, userId)
                 .map(MemberResponse::role);

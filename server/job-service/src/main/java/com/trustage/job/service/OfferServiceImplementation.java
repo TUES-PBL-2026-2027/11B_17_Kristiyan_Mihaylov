@@ -11,6 +11,8 @@ import com.trustage.job.entity.JobRequest;
 import com.trustage.job.entity.Offer;
 import com.trustage.job.entity.enums.JobRequestStatus;
 import com.trustage.job.entity.enums.OfferStatus;
+import com.trustage.job.event.JobEventPublisher;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.InspectionNotCompletedException;
 import com.trustage.job.exception.JobRequestNotFoundException;
 import com.trustage.job.exception.JobRequestNotOpenException;
@@ -36,19 +38,22 @@ public class OfferServiceImplementation implements OfferService {
     private final CompanyClient companyClient;
     private final CompanyAccess companyAccess;
     private final JobAssignmentRepository jobAssignmentRepository;
+    private final JobEventPublisher jobEventPublisher;
 
     OfferServiceImplementation(OfferRepository offerRepository,
                                JobRequestRepository jobRequestRepository,
                                JobRepository jobRepository,
                                CompanyClient companyClient,
                                CompanyAccess companyAccess,
-                               JobAssignmentRepository jobAssignmentRepository) {
+                               JobAssignmentRepository jobAssignmentRepository,
+                               JobEventPublisher jobEventPublisher) {
         this.offerRepository = offerRepository;
         this.jobRequestRepository = jobRequestRepository;
         this.jobRepository = jobRepository;
         this.companyClient = companyClient;
         this.companyAccess = companyAccess;
         this.jobAssignmentRepository = jobAssignmentRepository;
+        this.jobEventPublisher = jobEventPublisher;
     }
 
     @Override
@@ -80,7 +85,9 @@ public class OfferServiceImplementation implements OfferService {
         offer.setDescription(request.description());
         offer.setDeadline(request.deadline());
         offer.setUpdateIntervalDays(request.updateIntervalDays());
-        return OfferResponse.from(offerRepository.save(offer));
+        Offer saved = offerRepository.save(offer);
+        jobEventPublisher.publish(JobEventType.OFFER_CREATED, jobRequest);
+        return OfferResponse.from(saved);
     }
 
     @Override
@@ -112,6 +119,7 @@ public class OfferServiceImplementation implements OfferService {
         Offer offer = findPendingOffer(clientId, offerId);
         offer.setOfferStatus(OfferStatus.REJECTED);
         offer.getJobRequest().setJobRequestStatus(JobRequestStatus.CANCELLED);
+        jobEventPublisher.publish(JobEventType.OFFER_REJECTED, offer.getJobRequest());
         return OfferResponse.from(offer);
     }
 
@@ -132,6 +140,7 @@ public class OfferServiceImplementation implements OfferService {
         job.setCompanyId(offer.getCompanyId());
         Job savedJob = jobRepository.save(job);
         assignInspectionWorker(savedJob, offer);
+        jobEventPublisher.publish(JobEventType.OFFER_ACCEPTED, savedJob, offer.getJobRequest().getWorkerId());
         return JobResponse.from(savedJob);
     }
 

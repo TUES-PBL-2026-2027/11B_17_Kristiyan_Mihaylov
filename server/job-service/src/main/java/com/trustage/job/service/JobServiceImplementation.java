@@ -4,6 +4,8 @@ import com.trustage.job.dto.request.UpdateJobStatusRequest;
 import com.trustage.job.dto.response.JobResponse;
 import com.trustage.job.entity.Job;
 import com.trustage.job.entity.enums.JobStatus;
+import com.trustage.job.event.JobEventPublisher;
+import com.trustage.job.event.JobEventType;
 import com.trustage.job.exception.InvalidJobStatusException;
 import com.trustage.job.repository.JobRepository;
 import org.springframework.security.access.AccessDeniedException;
@@ -19,11 +21,16 @@ public class JobServiceImplementation implements JobService {
     private final JobRepository jobRepository;
     private final JobAccess jobAccess;
     private final CompanyAccess companyAccess;
+    private final JobEventPublisher jobEventPublisher;
 
-    JobServiceImplementation(JobRepository jobRepository, JobAccess jobAccess, CompanyAccess companyAccess) {
+    JobServiceImplementation(JobRepository jobRepository,
+                             JobAccess jobAccess,
+                             CompanyAccess companyAccess,
+                             JobEventPublisher jobEventPublisher) {
         this.jobRepository = jobRepository;
         this.jobAccess = jobAccess;
         this.companyAccess = companyAccess;
+        this.jobEventPublisher = jobEventPublisher;
     }
 
     @Override
@@ -78,6 +85,7 @@ public class JobServiceImplementation implements JobService {
             job.setCompletedAt(Instant.now());
         }
 
+        jobEventPublisher.publish(JobEventType.JOB_STATUS_CHANGED, job);
         return JobResponse.from(job);
     }
 
