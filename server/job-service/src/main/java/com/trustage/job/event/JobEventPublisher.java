@@ -9,9 +9,11 @@ import com.trustage.job.repository.JobAssignmentRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Component
 public class JobEventPublisher {
@@ -67,11 +69,15 @@ public class JobEventPublisher {
     }
 
     private void notify(NotificationType type, JobRequest jobRequest, Long recipientId) {
-        eventPublisher.publishEvent(new NotificationEvent(type, jobRequest.getId(), null, Set.of(recipientId)));
+        notify(type, jobRequest.getId(), null, Set.of(recipientId));
     }
 
     private void notify(NotificationType type, Job job, Set<Long> recipientIds) {
-        Long jobRequestId = job.getOffer().getJobRequest().getId();
-        eventPublisher.publishEvent(new NotificationEvent(type, jobRequestId, job.getId(), recipientIds));
+        notify(type, job.getOffer().getJobRequest().getId(), job.getId(), recipientIds);
+    }
+
+    private void notify(NotificationType type, Long jobRequestId, Long jobId, Set<Long> recipientIds) {
+        eventPublisher.publishEvent(new NotificationEvent(
+                UUID.randomUUID(), Instant.now(), type, jobRequestId, jobId, recipientIds));
     }
 }

@@ -179,6 +179,10 @@ class JobIntegrationTests {
                         tuple(NotificationType.JOB_STARTED, Set.of(CLIENT)),
                         tuple(NotificationType.UPDATE_POSTED, Set.of(CLIENT)),
                         tuple(NotificationType.JOB_COMPLETED, Set.of(CLIENT)));
+        assertThat(events.stream(NotificationEvent.class)).extracting(NotificationEvent::eventId)
+                .doesNotContainNull().doesNotHaveDuplicates();
+        assertThat(events.stream(NotificationEvent.class)).extracting(NotificationEvent::occurredAt)
+                .doesNotContainNull();
     }
 
     @Test

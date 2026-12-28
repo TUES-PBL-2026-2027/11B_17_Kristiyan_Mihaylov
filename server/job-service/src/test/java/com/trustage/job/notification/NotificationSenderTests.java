@@ -15,15 +15,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.kafka.KafkaContainer;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class NotificationSenderTests {
+    private static final UUID EVENT_ID = UUID.fromString("7b1f6f0e-3c55-4d7a-9f0e-2f7a4a5d9c11");
+    private static final Instant OCCURRED_AT = Instant.parse("2026-12-28T10:15:30Z");
+
     @Autowired
     private ApplicationEventPublisher eventPublisher;
     @Autowired
@@ -51,12 +56,14 @@ class NotificationSenderTests {
 
             assertThat(records).filteredOn(record -> Set.of("1", "12").contains(record.key()))
                     .singleElement()
-                    .satisfies(record -> assertThat(record.value()).isEqualTo(
-                            "{\"type\":\"OFFER_RECEIVED\",\"jobRequestId\":12,\"jobId\":null,\"recipientIds\":[5]}"));
+                    .satisfies(record -> assertThat(record.value()).isEqualTo("""
+                            {"eventId":"7b1f6f0e-3c55-4d7a-9f0e-2f7a4a5d9c11","occurredAt":"2026-12-28T10:15:30Z",\
+                            "type":"OFFER_RECEIVED","jobRequestId":12,"jobId":null,"recipientIds":[5]}"""));
         }
     }
 
     private NotificationEvent event(long jobRequestId) {
-        return new NotificationEvent(NotificationType.OFFER_RECEIVED, jobRequestId, null, Set.of(5L));
+        return new NotificationEvent(
+                EVENT_ID, OCCURRED_AT, NotificationType.OFFER_RECEIVED, jobRequestId, null, Set.of(5L));
     }
 }

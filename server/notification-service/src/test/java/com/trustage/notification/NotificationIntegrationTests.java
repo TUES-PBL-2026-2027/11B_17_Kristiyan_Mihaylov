@@ -17,7 +17,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -53,7 +55,8 @@ class NotificationIntegrationTests {
     void messageFromKafkaBecomesNotificationForEveryRecipient() {
         kafkaTemplate.send("notifications", "not json");
         kafkaTemplate.send("notifications", """
-                {"type":"OFFER_ACCEPTED","jobRequestId":12,"jobId":3,"recipientIds":[5,7]}
+                {"eventId":"7b1f6f0e-3c55-4d7a-9f0e-2f7a4a5d9c11","occurredAt":"2026-12-28T10:15:30Z",\
+                "type":"OFFER_ACCEPTED","jobRequestId":12,"jobId":3,"recipientIds":[5,7]}
                 """);
 
         await().atMost(Duration.ofSeconds(30)).until(() -> notificationRepository.count() == 2);
@@ -96,7 +99,8 @@ class NotificationIntegrationTests {
     }
 
     private void create(NotificationType type, Long jobId, long recipientId) {
-        notificationService.create(new NotificationEvent(type, 12L, jobId, Set.of(recipientId)));
+        notificationService.create(new NotificationEvent(
+                UUID.randomUUID(), Instant.now(), type, 12L, jobId, Set.of(recipientId)));
     }
 
     private ResultActions as(long userId, MockHttpServletRequestBuilder request) throws Exception {
