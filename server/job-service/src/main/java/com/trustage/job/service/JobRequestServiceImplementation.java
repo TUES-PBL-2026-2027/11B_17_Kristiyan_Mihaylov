@@ -19,6 +19,7 @@ import com.trustage.job.exception.JobRequestNotOpenException;
 import com.trustage.job.exception.WorkerNotAvailableException;
 import com.trustage.job.repository.JobRequestRepository;
 import com.trustage.job.repository.OfferRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,6 +75,10 @@ public class JobRequestServiceImplementation implements JobRequestService {
     public JobRequestResponse create(Long clientId, CreateJobRequest request) {
         CompanyWorkers company = companyClient.findWorkers(request.companyId())
                 .orElseThrow(() -> new CompanyNotFoundException(request.companyId()));
+
+        if (companyAccess.isMember(clientId, request.companyId())) {
+            throw new AccessDeniedException("You cannot book an inspection at your own company");
+        }
 
         boolean worksInCompany = company.workers()
                 .stream()

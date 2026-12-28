@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -345,6 +346,25 @@ class JobIntegrationTests {
         createRequest(INSPECTION).andExpect(status().isServiceUnavailable());
     }
 
+    @Test
+    void companyMembersCannotBookAtTheirOwnCompany() throws Exception {
+        as(MANAGER, bookingRequest(INSPECTION)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("You cannot book an inspection at your own company"));
+        as(WORKER, bookingRequest(INSPECTION)).andExpect(status().isForbidden());
+
+        assertThat(jobRequestRepository.count()).isZero();
+        as(STRANGER, bookingRequest(INSPECTION)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void adminCannotBook() throws Exception {
+        mockMvc.perform(bookingRequest(INSPECTION).with(jwt()
+                .jwt(token -> token.subject(String.valueOf(STRANGER)))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andExpect(status().isForbidden());
+
+        assertThat(jobRequestRepository.count()).isZero();
+    }
+
     private long createJob() throws Exception {
         return createJobFrom(id(createRequest(INSPECTION)));
     }
@@ -369,10 +389,14 @@ class JobIntegrationTests {
     }
 
     private ResultActions createRequest(Instant inspectionAt) throws Exception {
-        return as(CLIENT, body(post(REQUESTS), """
+        return as(CLIENT, bookingRequest(inspectionAt));
+    }
+
+    private MockHttpServletRequestBuilder bookingRequest(Instant inspectionAt) {
+        return body(post(REQUESTS), """
                 {"companyId":%d,"workerId":%d,"inspectionAt":"%s","title":"Теч","description":"Тече мивката",
                  "city":"София","address":"ул. Шипка 5","desiredDeadline":"%s"}
-                """.formatted(COMPANY, WORKER, inspectionAt, LocalDate.now().plusDays(10))));
+                """.formatted(COMPANY, WORKER, inspectionAt, LocalDate.now().plusDays(10)));
     }
 
     private ResultActions createOffer(long userId, long requestId) throws Exception {
