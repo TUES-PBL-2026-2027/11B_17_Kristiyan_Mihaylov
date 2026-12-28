@@ -42,6 +42,9 @@ export function useMemberships() {
   });
 }
 
+export const isMember = (memberships: Membership[] | undefined, companyId: number) =>
+  !!memberships?.some(({ company }) => company.id === companyId);
+
 export const canManage = (memberships: Membership[] | undefined, companyId: number | undefined) =>
   !!memberships?.some(({ company, role }) => company.id === companyId && role !== 'WORKER');
 
@@ -57,6 +60,11 @@ export const useCompanyWorkers = (companyId: number) =>
 
 export const useCompanyMembers = (companyId: number) =>
   useQuery({ queryKey: ['company-members', companyId], queryFn: () => companyService.members(companyId) });
+
+export const useCompanyInvitations = (companyId: number) =>
+  useQuery({ queryKey: ['company-invitations', companyId], queryFn: () => companyService.invitations(companyId) });
+
+export const useMyInvitations = () => useQuery({ queryKey: ['my-invitations'], queryFn: companyService.myInvitations });
 
 export const useCompanyRating = (companyId: number) =>
   useQuery({ queryKey: ['company-rating', companyId], queryFn: () => feedbackService.rating(companyId) });
