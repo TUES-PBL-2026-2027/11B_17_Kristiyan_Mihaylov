@@ -31,6 +31,7 @@ public class AuthServiceImplementation implements AuthService{
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final JwtProperties jwtProperties;
+    private final SystemAdminPolicy systemAdminPolicy;
     private final String dummyPasswordHash;
 
     AuthServiceImplementation(UserRepository userRepository,
@@ -40,7 +41,8 @@ public class AuthServiceImplementation implements AuthService{
                               EmailVerificationService emailVerificationService,
                               JwtService jwtService,
                               RefreshTokenService refreshTokenService,
-                              JwtProperties jwtProperties) {
+                              JwtProperties jwtProperties,
+                              SystemAdminPolicy systemAdminPolicy) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.phoneNumberNormalizer = phoneNumberNormalizer;
@@ -49,6 +51,7 @@ public class AuthServiceImplementation implements AuthService{
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
+        this.systemAdminPolicy = systemAdminPolicy;
         this.dummyPasswordHash = passwordEncoder.encode("dummy-password");
     }
 
@@ -75,7 +78,7 @@ public class AuthServiceImplementation implements AuthService{
 
         User savedUser = userRepository.save(user);
         emailVerificationService.sendVerification(savedUser);
-        return UserResponse.from(savedUser);
+        return toResponse(savedUser);
     }
 
     @Override
@@ -111,7 +114,7 @@ public class AuthServiceImplementation implements AuthService{
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(Long userId) {
         return userRepository.findById(userId)
-                .map(UserResponse::from)
+                .map(this::toResponse)
                 .orElseThrow(UserNotFoundException::new);
     }
 
@@ -133,11 +136,15 @@ public class AuthServiceImplementation implements AuthService{
         }
     }
 
+    private UserResponse toResponse(User user) {
+        return UserResponse.from(user, systemAdminPolicy.isSystemAdmin(user));
+    }
+
     private AuthResponse createSession(User user) {
         return AuthResponse.bearer(
                 jwtService.createAccessToken(user),
                 refreshTokenService.issue(user),
                 jwtProperties.accessTokenTtl().toSeconds(),
-                UserResponse.from(user));
+                toResponse(user));
     }
 }
