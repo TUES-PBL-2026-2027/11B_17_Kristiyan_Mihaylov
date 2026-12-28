@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class CompanyIntegrationTests {
     private static final String URL = "/api/v1/companies";
+    private static final String INVITATIONS = URL + "/invitations";
     private static final long ADMIN = 1;
     private static final long OWNER = 5;
     private static final long MANAGER = 6;
@@ -169,32 +170,32 @@ class CompanyIntegrationTests {
     }
 
     @Test
-    void rolesDecideWhoCanAddMembers() throws Exception {
+    void rolesDecideWhoCanInvite() throws Exception {
         long id = approvedCompanyWithTeam();
 
-        addMember(MANAGER, id, 20, "WORKER").andExpect(status().isCreated());
-        addMember(MANAGER, id, 21, "MANAGER").andExpect(status().isForbidden());
-        addMember(WORKER, id, 21, "WORKER").andExpect(status().isForbidden());
-        addMember(STRANGER, id, 21, "WORKER").andExpect(status().isForbidden());
-        addMember(OWNER, id, 21, "OWNER").andExpect(status().isForbidden());
-        addMember(OWNER, id, WORKER, "MANAGER").andExpect(status().isConflict());
+        invite(MANAGER, id, 20, "WORKER").andExpect(status().isCreated());
+        invite(MANAGER, id, 21, "MANAGER").andExpect(status().isForbidden());
+        invite(WORKER, id, 21, "WORKER").andExpect(status().isForbidden());
+        invite(STRANGER, id, 21, "WORKER").andExpect(status().isForbidden());
+        invite(OWNER, id, 21, "OWNER").andExpect(status().isForbidden());
+        invite(OWNER, id, WORKER, "MANAGER").andExpect(status().isConflict());
     }
 
     @Test
-    void unknownEmailCannotBecomeMember() throws Exception {
+    void unknownEmailCannotBeInvited() throws Exception {
         long id = approvedCompanyWithTeam();
 
-        addMember(OWNER, id, 404, "WORKER").andExpect(status().isNotFound());
-        asUser(OWNER, body(post(URL + "/" + id + "/members"), "{\"email\":\"wrong\",\"role\":\"WORKER\"}"))
+        invite(OWNER, id, 404, "WORKER").andExpect(status().isNotFound());
+        asUser(OWNER, body(post(URL + "/" + id + "/invitations"), "{\"email\":\"wrong\",\"role\":\"WORKER\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.email").exists());
     }
 
     @Test
-    void pendingCompanyCannotAddMembers() throws Exception {
+    void pendingCompanyCannotInvite() throws Exception {
         long id = createCompany("Ремонти", "123456789", "PLUMBING");
 
-        addMember(OWNER, id, WORKER, "WORKER").andExpect(status().isConflict());
+        invite(OWNER, id, WORKER, "WORKER").andExpect(status().isConflict());
     }
 
     @Test
@@ -243,11 +244,70 @@ class CompanyIntegrationTests {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void invitedPersonJoinsOnlyAfterAccepting() throws Exception {
+        long companyId = approvedCompanyWithTeam();
+        long invitationId = id(invite(OWNER, companyId, 20, "WORKER").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.displayName").value("Иван Петров")));
+        String invitation = INVITATIONS + "/" + invitationId;
+
+        invite(OWNER, companyId, 20, "WORKER").andExpect(status().isConflict());
+        asUser(20, get(URL + "/my")).andExpect(jsonPath("$.length()").value(0));
+        asUser(20, get(URL + "/" + companyId + "/members")).andExpect(status().isForbidden());
+        asUser(STRANGER, get(URL + "/" + companyId + "/workers")).andExpect(jsonPath("$.workers.length()").value(1));
+        asUser(20, get(INVITATIONS + "/my"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].companyName").value("Ремонти"))
+                .andExpect(jsonPath("$[0].role").value("WORKER"));
+
+        asUser(STRANGER, post(invitation + "/accept")).andExpect(status().isNotFound());
+        asUser(OWNER, post(invitation + "/accept")).andExpect(status().isNotFound());
+        asUser(20, post(invitation + "/accept")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(20))
+                .andExpect(jsonPath("$.role").value("WORKER"));
+        asUser(20, post(invitation + "/accept")).andExpect(status().isNotFound());
+
+        asUser(20, get(INVITATIONS + "/my")).andExpect(jsonPath("$.length()").value(0));
+        asUser(20, get(URL + "/my")).andExpect(jsonPath("$.length()").value(1));
+        asUser(STRANGER, get(URL + "/" + companyId + "/workers")).andExpect(jsonPath("$.workers.length()").value(2));
+    }
+
+    @Test
+    void declinedInvitationAddsNobodyAndCanBeSentAgain() throws Exception {
+        long companyId = approvedCompanyWithTeam();
+        String invitation = INVITATIONS + "/" + id(invite(OWNER, companyId, 20, "WORKER"));
+
+        asUser(STRANGER, post(invitation + "/decline")).andExpect(status().isNotFound());
+        asUser(20, post(invitation + "/decline")).andExpect(status().isNoContent());
+
+        asUser(20, post(invitation + "/accept")).andExpect(status().isNotFound());
+        asUser(20, get(URL + "/my")).andExpect(jsonPath("$.length()").value(0));
+        invite(OWNER, companyId, 20, "WORKER").andExpect(status().isCreated());
+    }
+
+    @Test
+    void invitationsAreManagedByRole() throws Exception {
+        long companyId = approvedCompanyWithTeam();
+        String invitations = URL + "/" + companyId + "/invitations";
+        long manager = id(invite(OWNER, companyId, 20, "MANAGER"));
+        long worker = id(invite(OWNER, companyId, 21, "WORKER"));
+
+        asUser(WORKER, get(invitations)).andExpect(status().isForbidden());
+        asUser(STRANGER, get(invitations)).andExpect(status().isForbidden());
+        asUser(MANAGER, get(invitations)).andExpect(jsonPath("$.length()").value(2));
+
+        asUser(WORKER, delete(invitations + "/" + worker)).andExpect(status().isForbidden());
+        asUser(MANAGER, delete(invitations + "/" + manager)).andExpect(status().isForbidden());
+        asUser(MANAGER, delete(invitations + "/" + worker)).andExpect(status().isNoContent());
+        asUser(OWNER, delete(invitations + "/" + manager)).andExpect(status().isNoContent());
+        asUser(21, post(INVITATIONS + "/" + worker + "/accept")).andExpect(status().isNotFound());
+    }
+
     private long approvedCompanyWithTeam() throws Exception {
         long id = createCompany("Ремонти", "123456789", "PLUMBING");
         approve(id);
-        addMember(OWNER, id, MANAGER, "MANAGER").andExpect(status().isCreated());
-        addMember(OWNER, id, WORKER, "WORKER").andExpect(status().isCreated());
+        addMember(OWNER, id, MANAGER, "MANAGER");
+        addMember(OWNER, id, WORKER, "WORKER");
         return id;
     }
 
@@ -267,8 +327,17 @@ class CompanyIntegrationTests {
         asAdmin(post(URL + "/" + id + "/approve")).andExpect(status().isOk());
     }
 
-    private ResultActions addMember(long actor, long companyId, long userId, String role) throws Exception {
-        return asUser(actor, body(post(URL + "/" + companyId + "/members"),
+    private void addMember(long actor, long companyId, long userId, String role) throws Exception {
+        long invitationId = id(invite(actor, companyId, userId, role).andExpect(status().isCreated()));
+        asUser(userId, post(INVITATIONS + "/" + invitationId + "/accept")).andExpect(status().isOk());
+    }
+
+    private long id(ResultActions result) throws Exception {
+        return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions invite(long actor, long companyId, long userId, String role) throws Exception {
+        return asUser(actor, body(post(URL + "/" + companyId + "/invitations"),
                 "{\"email\":\"%s\",\"role\":\"%s\"}".formatted(email(userId), role)));
     }
 

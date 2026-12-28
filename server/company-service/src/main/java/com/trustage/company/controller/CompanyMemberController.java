@@ -1,17 +1,12 @@
 package com.trustage.company.controller;
 
 import com.trustage.company.config.CurrentUserId;
-import com.trustage.company.dto.request.AddMemberRequest;
 import com.trustage.company.dto.response.CompanyMemberResponse;
 import com.trustage.company.service.CompanyMemberService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,14 +19,6 @@ public class CompanyMemberController {
 
     CompanyMemberController(CompanyMemberService companyMemberService) {
         this.companyMemberService = companyMemberService;
-    }
-
-    @PostMapping
-    public ResponseEntity<CompanyMemberResponse> addMember(@CurrentUserId Long currentUserId,
-                                                           @PathVariable Long companyId,
-                                                           @Valid @RequestBody AddMemberRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(companyMemberService.addMember(currentUserId, companyId, request));
     }
 
     @GetMapping

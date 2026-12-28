@@ -26,13 +26,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             CompanyAlreadyExistsException.class,
             CompanyAlreadyReviewedException.class,
             CompanyNotApprovedException.class,
-            MemberAlreadyExistsException.class
+            MemberAlreadyExistsException.class,
+            InvitationAlreadyExistsException.class
     })
     public ProblemDetail handleConflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    @ExceptionHandler({CompanyNotFoundException.class, MemberNotFoundException.class, UserNotFoundException.class})
+    @ExceptionHandler({CompanyNotFoundException.class, MemberNotFoundException.class,
+            UserNotFoundException.class, InvitationNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
