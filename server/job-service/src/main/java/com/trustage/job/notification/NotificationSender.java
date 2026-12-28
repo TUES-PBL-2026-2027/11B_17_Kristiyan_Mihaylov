@@ -23,7 +23,8 @@ public class NotificationSender {
         kafkaTemplate.send(TOPIC, String.valueOf(event.jobRequestId()), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
-                        log.error("Notification {} for request {} was not sent", event.type(), event.jobRequestId(), ex);
+                        log.error("Event {} of type {} for request {} was not sent",
+                                event.eventId(), event.type(), event.jobRequestId(), ex);
                     }
                 });
     }
