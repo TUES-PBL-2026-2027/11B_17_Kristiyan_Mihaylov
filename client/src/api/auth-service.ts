@@ -1,6 +1,6 @@
 import { request } from './http';
 import { tokenStorage } from './token-storage';
-import type { AuthResponse, User } from './types';
+import type { Admin, AuthResponse, User } from './types';
 
 export type Registration = {
   firstName: string;
@@ -26,4 +26,7 @@ export const authService = {
     request<void>('POST', '/auth/forgot-password', { body: { email }, anonymous: true }),
   resetPassword: (body: { token: string; newPassword: string }) =>
     request<void>('POST', '/auth/reset-password', { body, anonymous: true }),
+  admins: () => request<Admin[]>('GET', '/auth/admins'),
+  addAdmin: (email: string) => request<Admin>('POST', '/auth/admins', { body: { email } }),
+  removeAdmin: (userId: number) => request<void>('DELETE', `/auth/admins/${userId}`),
 };

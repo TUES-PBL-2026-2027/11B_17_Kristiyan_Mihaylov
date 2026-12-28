@@ -23,7 +23,10 @@ export type User = {
   phoneNumber: string;
   email: string;
   role: PlatformRole;
+  systemAdmin: boolean;
 };
+
+export type Admin = Pick<User, 'id' | 'firstName' | 'lastName' | 'email' | 'systemAdmin'>;
 
 export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
 
@@ -45,6 +48,15 @@ export type CompanyMember = {
   userId: number;
   role: CompanyRole;
   displayName: string | null;
+};
+
+export type Invitation = {
+  id: number;
+  companyId: number;
+  companyName: string;
+  role: CompanyRole;
+  displayName: string;
+  createdAt: string;
 };
 
 export type Worker = { userId: number; displayName: string };
