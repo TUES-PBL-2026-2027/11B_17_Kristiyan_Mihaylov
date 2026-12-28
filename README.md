@@ -41,6 +41,36 @@ kind delete cluster --name trustage
 
 Втората команда изтрива клъстера заедно с данните в него.
 
+### Мрежови правила
+
+`k8s/network-policies.yaml` забранява целия входящ трафик в namespace `trustage` и разрешава само нужните връзки:
+
+| До | От |
+|---|---|
+| `client` | Отвсякъде (NodePort 30080) |
+| `gateway` | `client` |
+| `auth-service` | `gateway` и останалите четири сървиса |
+| `company-service` | `gateway`, `job-service` |
+| `job-service` | `gateway`, `feedback-service` |
+| `feedback-service`, `notification-service` | `gateway` |
+| Postgres | Петте Java сървиса |
+| Kafka | `job-service`, `notification-service` |
+
+Изходящият трафик не е ограничен, затова DNS работи.
+
+Правилата се прилагат от мрежовия плъгин (CNI) на клъстера. CNI-то на kind (`kindnet`) ги прилага, проверено е с kind v0.33.0. k3s също ги прилага по подразбиране.
+
+## Kafka
+
+Когато се случи нещо по заявка или ремонт, `job-service` праща събитие в топика `notifications`. `notification-service` го чете и записва известие за всеки получател. Сървисите не се викат директно, затова известията не се губят, ако `notification-service` временно не работи.
+
+- Всяко събитие има `eventId`. Ако пристигне повторно, не се създават дублирани известия.
+- При временна грешка `notification-service` опитва отново около 2 минути. Съобщенията, които не могат да се обработят, отиват в `notifications.DLT`.
+- `job-service` праща с `acks: all` и `enable.idempotence: true`.
+- В Docker Compose портовете на Kafka (29092) и Postgres (5432) са отворени само за `127.0.0.1`. В Kubernetes двете са достъпни само вътре в клъстера.
+
+Полетата, видовете събития и правилата за промени са в [docs/events.md](docs/events.md).
+
 ## CI/CD
 
 GitHub Actions (`.github/workflows/ci.yml`) изпълнява:
