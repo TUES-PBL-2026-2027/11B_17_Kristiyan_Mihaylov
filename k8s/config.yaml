@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trustage-config
+data:
+  AUTH_SERVICE_URL: http://auth-service:8081
+  COMPANY_SERVICE_URL: http://company-service:8082
+  JOB_SERVICE_URL: http://job-service:8083
+  FEEDBACK_SERVICE_URL: http://feedback-service:8084
+  NOTIFICATION_SERVICE_URL: http://notification-service:8085
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_FLYWAY_CONNECT_RETRIES: "30"
+  SPRING_FLYWAY_CONNECT_RETRIES_INTERVAL: 5s
