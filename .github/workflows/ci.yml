@@ -10,7 +10,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SERVICES: auth-service company-service job-service feedback-service notification-service gateway client
 
 jobs:
   server:
@@ -41,3 +44,71 @@ jobs:
         with:
           name: test-reports
           path: server/*/build/reports/tests/
+
+  client:
+    name: Check client
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check types
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx expo lint
+
+  build-and-push:
+    name: Build and push images
+    needs: [server, client]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          TAG: ${{ github.sha }}
+        run: |
+          registry="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          for service in $SERVICES; do
+            context=server
+            dockerfile="server/$service/Dockerfile"
+            if [ "$service" = client ]; then
+              context=client
+              dockerfile=client/Dockerfile
+            fi
+            image="$registry/trustage-$service:$TAG"
+            docker build --label "org.opencontainers.image.source=$SOURCE" -t "$image" -f "$dockerfile" "$context"
+            docker push "$image"
+          done
